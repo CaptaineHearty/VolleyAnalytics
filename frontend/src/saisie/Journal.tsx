@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Equipe, Evenement, Joueur } from '../api/types'
 import { formaterTemps } from '../lecteur/temps'
-import { LIBELLE_ACTION } from './libelles'
+import { LIBELLE_ACTION, detailEvenement } from './libelles'
 
 interface Props {
   evenements: Evenement[]
@@ -40,8 +40,7 @@ export function Journal({ evenements, equipes, joueurs, enEditionId, onAller, on
               <th>Équipe</th>
               <th>Joueur</th>
               <th>Action</th>
-              <th>Zone</th>
-              <th>Qualité</th>
+              <th>Détail</th>
               <th>Note</th>
               <th>
                 <span className="sr-only">Gestion</span>
@@ -61,8 +60,7 @@ export function Journal({ evenements, equipes, joueurs, enEditionId, onAller, on
                 <td>{nomEquipe(ev.equipe)}</td>
                 <td>{nomJoueur(ev.joueur)}</td>
                 <td>{LIBELLE_ACTION[ev.action]}</td>
-                <td>{ev.zone ?? '—'}</td>
-                <td>{ev.qualite ?? '—'}</td>
+                <td>{detailEvenement(ev)}</td>
                 <td>{ev.note}</td>
                 <td className="gestion" onClick={(e) => e.stopPropagation()}>
                   {aConfirmer === ev.id ? (

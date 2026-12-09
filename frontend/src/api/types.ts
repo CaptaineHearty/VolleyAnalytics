@@ -5,6 +5,16 @@ export type Poste = 'PAS' | 'POI' | 'R4' | 'CEN' | 'LIB' | ''
 /** S Service, R Réception, P Passe, A Attaque, B Bloc, D Défense */
 export type Action = 'S' | 'R' | 'P' | 'A' | 'B' | 'D'
 
+/**
+ * Issue de l'action (Evenement.Resultat côté Django). La première lettre est
+ * celle de l'action ; '' = non renseigné (et toujours vide pour P et D).
+ */
+export type Resultat =
+  | 'SA' | 'SP' | 'SF'
+  | 'RZ' | 'RA' | 'RB' | 'RC'
+  | 'AP' | 'AF' | 'AC'
+  | 'BD' | 'BO'
+
 export interface Equipe {
   id: number
   nom: string
@@ -44,6 +54,7 @@ export interface Evenement {
   action: Action
   zone: number | null
   qualite: number | null
+  resultat: Resultat | ''
   note: string
   saisi_par: string | null
   cree_le: string

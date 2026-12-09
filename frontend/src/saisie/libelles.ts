@@ -1,5 +1,5 @@
 import { ApiError } from '../api/client'
-import type { Action, Equipe, Match } from '../api/types'
+import type { Action, Equipe, Evenement, Match, Resultat } from '../api/types'
 
 /** La lettre sert aussi de raccourci clavier. */
 export const ACTIONS: readonly { code: Action; libelle: string }[] = [
@@ -14,6 +14,57 @@ export const ACTIONS: readonly { code: Action; libelle: string }[] = [
 export const LIBELLE_ACTION: Record<Action, string> = Object.fromEntries(
   ACTIONS.map((a) => [a.code, a.libelle]),
 ) as Record<Action, string>
+
+/**
+ * Résultats proposés pour chaque action, dans l'ordre d'affichage : la touche
+ * 1, 2, 3… choisit le premier, le deuxième… La passe garde la zone et la
+ * qualité ; la défense n'a rien de plus à renseigner.
+ */
+export const RESULTATS: Record<Action, readonly { code: Resultat; libelle: string }[]> = {
+  S: [
+    { code: 'SA', libelle: 'Ace' },
+    { code: 'SP', libelle: 'Service passé' },
+    { code: 'SF', libelle: 'Faute directe' },
+  ],
+  // De la zipette (renvoyée directement chez l'adversaire) à la zone C, la plus
+  // loin du passeur.
+  R: [
+    { code: 'RZ', libelle: 'Zipette' },
+    { code: 'RA', libelle: 'Zone A' },
+    { code: 'RB', libelle: 'Zone B' },
+    { code: 'RC', libelle: 'Zone C' },
+  ],
+  P: [],
+  A: [
+    { code: 'AP', libelle: 'Point direct' },
+    { code: 'AF', libelle: 'Faute directe' },
+    { code: 'AC', libelle: 'Ni point ni faute' },
+  ],
+  B: [
+    { code: 'BD', libelle: 'Bloc défensif' },
+    { code: 'BO', libelle: 'Bloc offensif' },
+  ],
+  D: [],
+}
+
+export const LIBELLE_RESULTAT = Object.fromEntries(
+  Object.values(RESULTATS)
+    .flat()
+    .map((r) => [r.code, r.libelle]),
+) as Record<Resultat, string>
+
+/** Seule la passe se note avec la zone et la qualité. */
+export const actionAvecZone = (action: Action | null) => action === 'P'
+
+/** « Point direct », « Zone 4 · Qualité 3 »… ou « — » si rien n'est renseigné. */
+export function detailEvenement(ev: Pick<Evenement, 'resultat' | 'zone' | 'qualite'>): string {
+  const morceaux = [
+    ev.resultat ? LIBELLE_RESULTAT[ev.resultat] : null,
+    ev.zone !== null ? `Zone ${ev.zone}` : null,
+    ev.qualite !== null ? `Qualité ${ev.qualite}` : null,
+  ].filter(Boolean)
+  return morceaux.length ? morceaux.join(' · ') : '—'
+}
 
 /** Disposition du terrain vu du fond : ligne avant (au filet) 4-3-2, ligne arrière 5-6-1. */
 export const GRILLE_ZONES = [

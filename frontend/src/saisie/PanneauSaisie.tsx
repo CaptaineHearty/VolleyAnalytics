@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useState, type ReactNode, type RefObject } from 'react'
 import { apiFetch } from '../api/client'
-import type { Action, Equipe, Evenement, Joueur, Match } from '../api/types'
+import type { Action, Equipe, Evenement, Joueur, Match, Resultat } from '../api/types'
 import type { ControleLecteur } from '../lecteur/LecteurVideo'
 import { formaterTemps } from '../lecteur/temps'
 import { enTrainDEcrire } from '../lecteur/useRaccourcis'
-import { ACTIONS, GRILLE_ZONES, QUALITES, SETS, messagesErreur } from './libelles'
+import { ACTIONS, GRILLE_ZONES, QUALITES, RESULTATS, SETS, actionAvecZone, messagesErreur } from './libelles'
 
 interface Brouillon {
   set: number
@@ -13,6 +13,7 @@ interface Brouillon {
   action: Action | null
   zone: number | null
   qualite: number | null
+  resultat: Resultat | null
   note: string
   /** Moment de l'action dans la vidéo, relevé au premier clic. */
   t: number | null
@@ -31,7 +32,7 @@ interface Props {
   onFinEdition: () => void
 }
 
-const CHAMPS_VIDES = { joueur: null, action: null, zone: null, qualite: null, note: '', t: null }
+const CHAMPS_VIDES = { joueur: null, action: null, zone: null, qualite: null, resultat: null, note: '', t: null }
 
 /** Sort du champ texte en cours (la note) : les lettres redeviennent des raccourcis. */
 function quitterChampTexte() {
@@ -86,6 +87,7 @@ export function PanneauSaisie(props: Props) {
           action: enEdition.action,
           zone: enEdition.zone,
           qualite: enEdition.qualite,
+          resultat: enEdition.resultat || null,
           note: enEdition.note,
           t: enEdition.t_video,
         }
@@ -102,8 +104,19 @@ export function PanneauSaisie(props: Props) {
     setBrouillon({ ...brouillon, t: brouillon.t ?? (horodater ? lireTemps() : null), ...partiel })
     setErreurs([])
   }
-  const basculer = <K extends 'joueur' | 'action' | 'zone' | 'qualite'>(champ: K, valeur: Brouillon[K]) =>
+  const basculer = <K extends 'joueur' | 'zone' | 'qualite' | 'resultat'>(champ: K, valeur: Brouillon[K]) =>
     modifier({ [champ]: brouillon[champ] === valeur ? null : valeur } as Partial<Brouillon>)
+
+  /** Changer d'action efface son résultat ; la zone et la qualité ne restent que pour la passe. */
+  const choisirAction = (action: Action) => {
+    const suivante = brouillon.action === action ? null : action
+    modifier({
+      action: suivante,
+      resultat: null,
+      ...(actionAvecZone(suivante) ? {} : { zone: null, qualite: null }),
+    })
+  }
+  const resultats = brouillon.action ? RESULTATS[brouillon.action] : []
 
   const effacer = () => {
     setBrouillon((b) => ({ ...b, ...CHAMPS_VIDES }))
@@ -129,8 +142,9 @@ export function PanneauSaisie(props: Props) {
       equipe: brouillon.equipe,
       joueur: brouillon.joueur,
       action: brouillon.action,
-      zone: brouillon.zone,
-      qualite: brouillon.qualite,
+      zone: actionAvecZone(brouillon.action) ? brouillon.zone : null,
+      qualite: actionAvecZone(brouillon.action) ? brouillon.qualite : null,
+      resultat: brouillon.resultat ?? '',
       note: brouillon.note,
     }
     setEnvoi(true)
@@ -150,13 +164,29 @@ export function PanneauSaisie(props: Props) {
     }
   }
 
-  // Raccourcis de la feuille : lettre = action, Entrée = valider, Échap = effacer.
+  /**
+   * Chiffre tapé après l'action. Passe : le premier chiffre donne la zone (1 à 6),
+   * le suivant la qualité (0 à 3). Autres actions : le n-ième résultat.
+   */
+  const raccourciChiffre = (chiffre: number): (() => void) | null => {
+    if (brouillon.action === 'P') {
+      if (brouillon.zone === null) return chiffre >= 1 && chiffre <= 6 ? () => basculer('zone', chiffre) : null
+      return chiffre <= 3 ? () => basculer('qualite', chiffre) : null
+    }
+    const resultat = resultats[chiffre - 1]
+    return resultat ? () => basculer('resultat', resultat.code) : null
+  }
+
+  // Raccourcis de la feuille : lettre = action, chiffre = détail, Entrée = valider, Échap = effacer.
   // Ils ne se déclenchent pas pendant l'écriture d'une note.
   const surTouche = useEffectEvent((e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey || enTrainDEcrire(e.target)) return
     const action = ACTIONS.find((a) => a.code === e.key.toUpperCase())
+    const detail = /^[0-9]$/.test(e.key) ? raccourciChiffre(Number(e.key)) : null
     if (action && e.key.length === 1) {
-      basculer('action', action.code)
+      choisirAction(action.code)
+    } else if (detail) {
+      detail()
     } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
       void valider()
     } else if (e.key === 'Escape') {
@@ -224,37 +254,70 @@ export function PanneauSaisie(props: Props) {
         )}
       </Groupe>
 
-      <Groupe titre="Action">
+      <Groupe titre="Action" className="actions">
         {ACTIONS.map((a) => (
-          <Choix key={a.code} actif={brouillon.action === a.code} onClick={() => basculer('action', a.code)} label={a.libelle}>
+          <Choix key={a.code} actif={brouillon.action === a.code} onClick={() => choisirAction(a.code)} label={a.libelle}>
             <kbd>{a.code}</kbd> {a.libelle}
           </Choix>
         ))}
       </Groupe>
 
-      <div className="ligne">
-        <Groupe titre="Zone" className="zones">
-          <span className="filet">filet</span>
-          {GRILLE_ZONES.flat().map((z) => (
-            <Choix key={z} actif={brouillon.zone === z} onClick={() => basculer('zone', z)} label={`Zone ${z}`}>
-              {z}
-            </Choix>
-          ))}
-        </Groupe>
-        <Groupe titre="Qualité">
-          {QUALITES.map((q) => (
-            <Choix
-              key={q}
-              actif={brouillon.qualite === q}
-              onClick={() => basculer('qualite', q)}
-              title="0 = erreur … 3 = parfait"
-              label={`Qualité ${q}`}
-            >
-              {q}
-            </Choix>
-          ))}
-        </Groupe>
-      </div>
+      <section
+        className={`details-action ${brouillon.action ? '' : 'details-vide'}`}
+        aria-label="Détail de l'action"
+      >
+        <span className="cap">
+          {brouillon.action ? `Détail · ${ACTIONS.find((a) => a.code === brouillon.action)?.libelle}` : 'Détail'}
+        </span>
+        {!brouillon.action && <p className="aide">Choisissez d'abord une action.</p>}
+        {brouillon.action === 'D' && <p className="aide">Rien de plus à préciser pour une défense.</p>}
+        {resultats.length > 0 && (
+          <Groupe titre="Résultat">
+            {resultats.map((r, i) => (
+              <Choix
+                key={r.code}
+                actif={brouillon.resultat === r.code}
+                onClick={() => basculer('resultat', r.code)}
+                label={r.libelle}
+              >
+                <kbd>{i + 1}</kbd> {r.libelle}
+              </Choix>
+            ))}
+          </Groupe>
+        )}
+
+        {actionAvecZone(brouillon.action) && (
+          <p className="aide">
+            Au clavier : le chiffre de la zone, puis celui de la qualité. Ex. <kbd>4</kbd> <kbd>3</kbd> = zone 4,
+            qualité 3.
+          </p>
+        )}
+        {actionAvecZone(brouillon.action) && (
+          <div className="ligne">
+            <Groupe titre="Zone" className="zones">
+              <span className="filet">filet</span>
+              {GRILLE_ZONES.flat().map((z) => (
+                <Choix key={z} actif={brouillon.zone === z} onClick={() => basculer('zone', z)} label={`Zone ${z}`}>
+                  {z}
+                </Choix>
+              ))}
+            </Groupe>
+            <Groupe titre="Qualité">
+              {QUALITES.map((q) => (
+                <Choix
+                  key={q}
+                  actif={brouillon.qualite === q}
+                  onClick={() => basculer('qualite', q)}
+                  title="0 = erreur … 3 = parfait"
+                  label={`Qualité ${q}`}
+                >
+                  {q}
+                </Choix>
+              ))}
+            </Groupe>
+          </div>
+        )}
+      </section>
 
       <label className="note">
         Note{' '}

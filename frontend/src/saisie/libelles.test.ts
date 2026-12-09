@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { GRILLE_ZONES, messagesErreur, nomMatch } from './libelles'
+import { GRILLE_ZONES, RESULTATS, detailEvenement, messagesErreur, nomMatch } from './libelles'
 
 describe('messagesErreur', () => {
   it("détaille les erreurs de validation (400) champ par champ", () => {
@@ -47,5 +47,27 @@ describe('nomMatch', () => {
       cree_le: '',
     }
     expect(nomMatch(match, equipes)).toBe('2026-11-23 · Évry – Ivry')
+  })
+})
+
+describe('RESULTATS', () => {
+  it('chaque code commence par la lettre de son action', () => {
+    for (const [action, resultats] of Object.entries(RESULTATS)) {
+      for (const r of resultats) expect(r.code[0]).toBe(action)
+    }
+  })
+})
+
+describe('detailEvenement', () => {
+  it('donne le résultat', () => {
+    expect(detailEvenement({ resultat: 'RZ', zone: null, qualite: null })).toBe('Zipette')
+  })
+
+  it('donne la zone et la qualité d’une passe', () => {
+    expect(detailEvenement({ resultat: '', zone: 4, qualite: 0 })).toBe('Zone 4 · Qualité 0')
+  })
+
+  it('affiche un tiret quand rien n’est renseigné', () => {
+    expect(detailEvenement({ resultat: '', zone: null, qualite: null })).toBe('—')
   })
 })
