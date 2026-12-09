@@ -1,6 +1,11 @@
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+
+ID_YOUTUBE = RegexValidator(
+    r"^[A-Za-z0-9_-]{11}$", "Identifiant de vidéo YouTube invalide : 11 lettres, chiffres, - ou _."
+)
 
 
 class Equipe(models.Model):
@@ -40,15 +45,32 @@ class Match(models.Model):
     equipe_ext = models.ForeignKey(Equipe, on_delete=models.PROTECT, related_name="matchs_ext")
     date = models.DateField()
     competition = models.CharField(max_length=100, blank=True)
-    # La vidéo reste en local : on garde seulement de quoi vérifier
-    # que l'utilisateur recharge le bon fichier.
-    video_nom = models.CharField(max_length=255)
-    video_taille = models.PositiveBigIntegerField(help_text="Taille du fichier en octets")
+    # Deux sources possibles, jamais les deux :
+    # - un fichier local : la vidéo reste sur le poste, on garde son nom et sa
+    #   taille pour vérifier que l'utilisateur recharge le bon fichier ;
+    # - une vidéo YouTube : on garde son identifiant.
+    video_nom = models.CharField(max_length=255, blank=True)
+    video_taille = models.PositiveBigIntegerField(
+        null=True, blank=True, help_text="Taille du fichier en octets"
+    )
+    video_youtube = models.CharField(
+        max_length=11,
+        blank=True,
+        validators=[ID_YOUTUBE],
+        help_text="Identifiant YouTube (11 caractères), ex. dQw4w9WgXcQ",
+    )
     cree_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-date"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(video_youtube="", video_taille__isnull=False) & ~models.Q(video_nom=""))
+                | (~models.Q(video_youtube="") & models.Q(video_nom="", video_taille__isnull=True)),
+                name="match_une_seule_source_video",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.equipe_dom} – {self.equipe_ext} ({self.date})"
@@ -63,6 +85,22 @@ class Evenement(models.Model):
         BLOC = "B", "Bloc"
         DEFENSE = "D", "Défense"
 
+    class Resultat(models.TextChoices):
+        """Issue de l'action. La première lettre du code est celle de l'action."""
+
+        ACE = "SA", "Ace"
+        SERVICE_PASSE = "SP", "Service passé"
+        SERVICE_FAUTE = "SF", "Faute directe"
+        ZIPETTE = "RZ", "Zipette"
+        RECEPTION_A = "RA", "Zone A"
+        RECEPTION_B = "RB", "Zone B"
+        RECEPTION_C = "RC", "Zone C"
+        ATTAQUE_POINT = "AP", "Point direct"
+        ATTAQUE_FAUTE = "AF", "Faute directe"
+        ATTAQUE_CONTINUE = "AC", "Ni point ni faute"
+        BLOC_DEFENSIF = "BD", "Bloc défensif"
+        BLOC_OFFENSIF = "BO", "Bloc offensif"
+
     match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="evenements")
     t_video = models.FloatField(help_text="Horodatage dans la vidéo, en secondes")
     set_num = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
@@ -75,6 +113,12 @@ class Evenement(models.Model):
     qualite = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MaxValueValidator(3)], help_text="0 (erreur) à 3 (parfait)"
     )
+    resultat = models.CharField(
+        max_length=2,
+        choices=Resultat.choices,
+        blank=True,
+        help_text="Issue de l'action ; ses valeurs dépendent de l'action (voir resultats_possibles).",
+    )
     note = models.CharField(max_length=255, blank=True)
     saisi_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     cree_le = models.DateTimeField(auto_now_add=True)
@@ -86,3 +130,13 @@ class Evenement(models.Model):
 
     def __str__(self):
         return f"{self.t_video:.2f}s {self.get_action_display()} {self.joueur or ''}".strip()
+
+    @classmethod
+    def resultats_possibles(cls, action: str) -> list[str]:
+        """Les résultats permis pour une action (aucun pour la passe et la défense)."""
+        return [r.value for r in cls.Resultat if r.value[0] == action]
+
+    def clean(self):
+        super().clean()
+        if self.resultat and self.resultat not in self.resultats_possibles(self.action):
+            raise ValidationError({"resultat": "Ce résultat ne correspond pas à l'action."})

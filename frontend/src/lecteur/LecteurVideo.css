@@ -1,0 +1,129 @@
+.lecteur {
+  outline: none;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.lecteur-source {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.lecteur-nom {
+  color: var(--texte-attenue);
+  font-size: 0.9rem;
+}
+
+.lecteur video {
+  width: 100%;
+  max-height: 55vh;
+  background: var(--video);
+}
+
+.lecteur-barre {
+  width: 100%;
+}
+
+.lecteur-commandes {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lecteur-temps {
+  margin-left: auto;
+  font-family: var(--police-chiffres);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+}
+
+.lecteur-vitesse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lecteur-vitesse output {
+  min-width: 3.2em;
+  text-align: center;
+}
+
+.lecteur-play {
+  min-width: 7.5em;
+  font-weight: 600;
+}
+
+.lecteur-aide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--texte-attenue);
+}
+
+.lecteur-aide div {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.lecteur-aide dd {
+  margin: 0;
+}
+
+.lecteur-ou {
+  color: var(--texte-attenue);
+}
+
+.lecteur-lien {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 18rem;
+}
+
+.lecteur-lien input {
+  flex: 1;
+  font: inherit;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ligne);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--texte);
+}
+
+/* Lecteur YouTube : affiché tel quel, sans rien par-dessus ni coin arrondi qui
+   en masquerait une partie. Au moins 480 × 270 px, comme le recommande YouTube. */
+.lecteur-youtube {
+  width: min(100%, calc(55vh * 16 / 9));
+  min-width: min(100%, 480px);
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  background: var(--video);
+}
+
+.lecteur-youtube iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Grand écran (vidéo à gauche de la saisie) : la vidéo occupe la largeur de sa
+   colonne, mais pas plus haut que la fenêtre moins la place des commandes, pour
+   que tout le lecteur tienne sans défiler. */
+@media (min-width: 1100px) {
+  .lecteur video {
+    max-height: calc(100vh - 300px);
+  }
+
+  .lecteur-youtube {
+    width: min(100%, calc((100vh - 300px) * 16 / 9));
+  }
+}

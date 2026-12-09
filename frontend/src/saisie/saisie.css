@@ -1,0 +1,297 @@
+.ecran-saisie,
+.colonne-video,
+.colonne-saisie {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+  min-width: 0;
+}
+
+/* Grand écran : vidéo et journal à gauche, saisie à droite. La colonne de saisie
+   reste à l'écran pendant qu'on fait défiler le journal, et défile seule si elle
+   dépasse la hauteur de la fenêtre. */
+@media (min-width: 1100px) {
+  .ecran-saisie {
+    grid-template-columns: minmax(0, 1fr) minmax(420px, 520px);
+    align-items: start;
+  }
+
+  .colonne-saisie {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .colonne-saisie .feuille {
+    margin-top: 0;
+  }
+}
+
+.ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  flex-wrap: wrap;
+}
+
+.espace {
+  flex: 1;
+}
+
+.aide {
+  color: var(--texte-attenue);
+  font-size: 0.9rem;
+}
+
+.avertissement,
+.erreur {
+  color: var(--danger);
+  margin: 0.25rem 0;
+}
+
+.choix-match select,
+.creation-match select,
+.creation-match input,
+.note input {
+  font: inherit;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ligne);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--texte);
+}
+
+.creation-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--ligne);
+  border-radius: 12px;
+}
+
+.feuille-match h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+/* La feuille */
+.feuille {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--ligne);
+  border-radius: 16px;
+  background: var(--surface-1);
+}
+
+.feuille-edition {
+  border: 2px solid var(--edition);
+}
+
+.groupe {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.groupe-titre {
+  min-width: 4.5rem;
+  font-weight: 600;
+}
+
+.groupe-choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.choix {
+  min-width: 2.4rem;
+}
+
+/* Sélection = fond inversé + coche, jamais la couleur seule */
+.choix[aria-pressed='true'],
+.choix[aria-pressed='true']:hover {
+  background: var(--texte);
+  border-color: var(--texte);
+  color: var(--fond);
+  font-weight: 700;
+}
+
+.choix[aria-pressed='true']::before {
+  content: '✓';
+}
+
+.principal,
+.principal:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--encre);
+  font-family: var(--police-chiffres);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.feuille-edition .principal {
+  background: var(--edition);
+  border-color: var(--edition);
+}
+
+.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Choix de l'action : gros boutons ; l'action choisie passe en jaune « Ballon »,
+   comme les onglets de la maquette (avec la coche : jamais la couleur seule). */
+.actions .choix {
+  min-height: 50px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.actions .choix[aria-pressed='true'],
+.actions .choix[aria-pressed='true']:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--encre);
+}
+
+.actions .choix[aria-pressed='true'] kbd {
+  background: var(--encre);
+  border-color: var(--encre);
+  color: var(--accent);
+}
+
+/* Détail de l'action : un encadré à part, en retrait, relié par la couleur à
+   l'action choisie. */
+.details-action {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--ligne);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--fond);
+}
+
+.details-action.details-vide {
+  border-left-color: var(--ligne);
+}
+
+.details-action .aide {
+  margin: 0;
+}
+
+.details-action .choix:not([aria-pressed='true']) {
+  background: var(--surface-1);
+}
+
+/* Grille des zones : 3 colonnes, ligne avant (au filet) en haut */
+.zones .groupe-choix {
+  display: grid;
+  grid-template-columns: repeat(3, 2.6rem);
+  gap: 0.3rem;
+}
+
+.zones .filet {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--texte-attenue);
+  border-bottom: 3px double var(--terrain-ligne);
+}
+
+.zones .choix,
+.details-action .zones .choix:not([aria-pressed='true']) {
+  min-height: 40px;
+  border-color: var(--terrain-ligne);
+  background: var(--terrain);
+  font-family: var(--police-chiffres);
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.zones .choix[aria-pressed='true'] {
+  background: var(--texte);
+  border-color: var(--texte);
+  color: var(--fond);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+
+.note input {
+  flex: 1;
+  font-weight: normal;
+}
+
+.moment {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Journal */
+.journal h3 {
+  margin: 0.5rem 0;
+}
+
+.journal table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.journal th,
+.journal td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--ligne);
+}
+
+.journal tbody tr {
+  cursor: pointer;
+}
+
+.journal tbody tr:hover {
+  background: var(--surface-2);
+}
+
+.journal tr.en-edition {
+  background: rgb(255 159 28 / 14%);
+}
+
+.journal .temps {
+  font-variant-numeric: tabular-nums;
+}
+
+.journal .gestion {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.journal .gestion button {
+  min-height: 36px;
+  padding: 0 0.6rem;
+  margin-left: 0.25rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
