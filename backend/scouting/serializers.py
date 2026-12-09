@@ -73,6 +73,7 @@ class EvenementSerializer(serializers.ModelSerializer):
             "action",
             "zone",
             "qualite",
+            "resultat",
             "note",
             "saisi_par",
             "cree_le",
@@ -94,6 +95,9 @@ class EvenementSerializer(serializers.ModelSerializer):
             erreurs["equipe"] = "Cette équipe ne joue pas ce match."
         if joueur and equipe and joueur.equipe_id != equipe.pk:
             erreurs["joueur"] = "Ce joueur n'appartient pas à l'équipe indiquée."
+        action, resultat = valeur("action"), valeur("resultat")
+        if resultat and action and resultat not in Evenement.resultats_possibles(action):
+            erreurs["resultat"] = "Ce résultat ne correspond pas à l'action."
         if erreurs:
             raise serializers.ValidationError(erreurs)
         return data

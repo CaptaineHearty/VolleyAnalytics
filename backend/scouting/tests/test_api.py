@@ -127,6 +127,46 @@ class TestEvenements:
         reponse = api.post("/api/evenements/", self.donnees(match, zone=None, qualite=None), format="json")
         assert reponse.status_code == 201
 
+    @pytest.mark.parametrize(
+        ("action", "resultat"),
+        [
+            ("S", "SA"),
+            ("S", "SF"),
+            ("R", "RZ"),
+            ("R", "RC"),
+            ("A", "AP"),
+            ("A", "AC"),
+            ("B", "BO"),
+            ("P", ""),
+            ("D", ""),
+        ],
+    )
+    def test_resultat_propre_a_l_action(self, api, match, action, resultat):
+        reponse = api.post(
+            "/api/evenements/", self.donnees(match, action=action, resultat=resultat), format="json"
+        )
+        assert reponse.status_code == 201
+        assert reponse.json()["resultat"] == resultat
+
+    @pytest.mark.parametrize(("action", "resultat"), [("A", "SA"), ("S", "RZ"), ("P", "AP"), ("D", "BD")])
+    def test_resultat_d_une_autre_action_refuse(self, api, match, action, resultat):
+        reponse = api.post(
+            "/api/evenements/", self.donnees(match, action=action, resultat=resultat), format="json"
+        )
+        assert reponse.status_code == 400
+        assert "resultat" in reponse.json()
+
+    def test_changer_d_action_sans_changer_le_resultat_refuse(self, api, match):
+        ev = creer_evenement(match=match, action="A", resultat="AP")
+        reponse = api.patch(f"/api/evenements/{ev.pk}/", {"action": "B"}, format="json")
+        assert reponse.status_code == 400
+        assert "resultat" in reponse.json()
+
+    def test_resultat_inconnu_refuse(self, api, match):
+        reponse = api.post("/api/evenements/", self.donnees(match, resultat="XX"), format="json")
+        assert reponse.status_code == 400
+        assert "resultat" in reponse.json()
+
     def test_equipe_hors_match_refusee(self, api, match):
         intrus = creer_equipe("Intrus")
         reponse = api.post("/api/evenements/", self.donnees(match, equipe=intrus.pk), format="json")

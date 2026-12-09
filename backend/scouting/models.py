@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
@@ -84,6 +85,22 @@ class Evenement(models.Model):
         BLOC = "B", "Bloc"
         DEFENSE = "D", "Défense"
 
+    class Resultat(models.TextChoices):
+        """Issue de l'action. La première lettre du code est celle de l'action."""
+
+        ACE = "SA", "Ace"
+        SERVICE_PASSE = "SP", "Service passé"
+        SERVICE_FAUTE = "SF", "Faute directe"
+        ZIPETTE = "RZ", "Zipette"
+        RECEPTION_A = "RA", "Zone A"
+        RECEPTION_B = "RB", "Zone B"
+        RECEPTION_C = "RC", "Zone C"
+        ATTAQUE_POINT = "AP", "Point direct"
+        ATTAQUE_FAUTE = "AF", "Faute directe"
+        ATTAQUE_CONTINUE = "AC", "Ni point ni faute"
+        BLOC_DEFENSIF = "BD", "Bloc défensif"
+        BLOC_OFFENSIF = "BO", "Bloc offensif"
+
     match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="evenements")
     t_video = models.FloatField(help_text="Horodatage dans la vidéo, en secondes")
     set_num = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
@@ -96,6 +113,12 @@ class Evenement(models.Model):
     qualite = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MaxValueValidator(3)], help_text="0 (erreur) à 3 (parfait)"
     )
+    resultat = models.CharField(
+        max_length=2,
+        choices=Resultat.choices,
+        blank=True,
+        help_text="Issue de l'action ; ses valeurs dépendent de l'action (voir resultats_possibles).",
+    )
     note = models.CharField(max_length=255, blank=True)
     saisi_par = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     cree_le = models.DateTimeField(auto_now_add=True)
@@ -107,3 +130,13 @@ class Evenement(models.Model):
 
     def __str__(self):
         return f"{self.t_video:.2f}s {self.get_action_display()} {self.joueur or ''}".strip()
+
+    @classmethod
+    def resultats_possibles(cls, action: str) -> list[str]:
+        """Les résultats permis pour une action (aucun pour la passe et la défense)."""
+        return [r.value for r in cls.Resultat if r.value[0] == action]
+
+    def clean(self):
+        super().clean()
+        if self.resultat and self.resultat not in self.resultats_possibles(self.action):
+            raise ValidationError({"resultat": "Ce résultat ne correspond pas à l'action."})

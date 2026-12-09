@@ -46,7 +46,15 @@ class TestContenu:
         match = creer_match()
         joueur = creer_joueur(equipe=match.equipe_dom, numero=10, prenom="Éloïse", nom="Ngapeth")
         creer_evenement(
-            match=match, joueur=joueur, t_video=42.5, set_num=2, action="A", zone=4, qualite=3, note="ligne"
+            match=match,
+            joueur=joueur,
+            t_video=42.5,
+            set_num=2,
+            action="A",
+            resultat="AP",
+            zone=4,
+            qualite=3,
+            note="ligne",
         )
         assert lignes(api.get(url(match)))[1] == [
             "2",
@@ -55,6 +63,7 @@ class TestContenu:
             "10",
             "Éloïse Ngapeth",
             "Attaque",
+            "Point direct",
             "4",
             "3",
             "ligne",
@@ -73,7 +82,7 @@ class TestContenu:
         creer_evenement(match=match, joueur=None, zone=None, qualite=None)
         ligne = lignes(api.get(url(match)))[1]
         assert ligne[3:5] == ["", ""]  # numéro, joueur
-        assert ligne[6:8] == ["", ""]  # zone, qualité
+        assert ligne[6:9] == ["", "", ""]  # résultat, zone, qualité
 
     def test_scout_indique(self, api, utilisateur):
         match = creer_match()
@@ -89,7 +98,7 @@ class TestContenu:
     def test_point_virgule_et_guillemets_dans_une_note(self, api):
         match = creer_match()
         creer_evenement(match=match, note='bloc "out"; à revoir')
-        assert lignes(api.get(url(match)))[1][8] == 'bloc "out"; à revoir'
+        assert lignes(api.get(url(match)))[1][EN_TETES.index("Note")] == 'bloc "out"; à revoir'
 
     def test_nombre_de_requetes_constant(self, api):
         """Pas de requête SQL par ligne : 50 actions coûtent autant qu'une seule."""
@@ -110,7 +119,7 @@ class TestInjectionDeFormules:
     def test_note_neutralisee(self, api, note):
         match = creer_match()
         creer_evenement(match=match, note=note)
-        assert lignes(api.get(url(match)))[1][8] == "'" + note
+        assert lignes(api.get(url(match)))[1][EN_TETES.index("Note")] == "'" + note
 
     def test_nom_d_equipe_neutralise(self, api):
         match = creer_match(equipe_dom=creer_equipe("=HYPERLINK(1)"))
