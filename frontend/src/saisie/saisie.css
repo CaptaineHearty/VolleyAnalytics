@@ -1,6 +1,32 @@
-.ecran-saisie {
+.ecran-saisie,
+.colonne-video,
+.colonne-saisie {
   display: grid;
   gap: 1.25rem;
+  align-content: start;
+  min-width: 0;
+}
+
+/* Grand écran : vidéo et journal à gauche, saisie à droite. La colonne de saisie
+   reste à l'écran pendant qu'on fait défiler le journal, et défile seule si elle
+   dépasse la hauteur de la fenêtre. */
+@media (min-width: 1100px) {
+  .ecran-saisie {
+    grid-template-columns: minmax(0, 1fr) minmax(420px, 520px);
+    align-items: start;
+  }
+
+  .colonne-saisie {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .colonne-saisie .feuille {
+    margin-top: 0;
+  }
 }
 
 .ligne {
@@ -15,13 +41,13 @@
 }
 
 .aide {
-  opacity: 0.7;
+  color: var(--texte-attenue);
   font-size: 0.9rem;
 }
 
 .avertissement,
 .erreur {
-  color: #d9480f;
+  color: var(--danger);
   margin: 0.25rem 0;
 }
 
@@ -30,7 +56,12 @@
 .creation-match input,
 .note input {
   font: inherit;
-  padding: 0.3rem 0.5rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ligne);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--texte);
 }
 
 .creation-match {
@@ -40,8 +71,8 @@
   gap: 0.75rem 1.25rem;
   margin-top: 0.75rem;
   padding: 0.75rem;
-  border: 1px dashed currentColor;
-  border-radius: 6px;
+  border: 1px dashed var(--ligne);
+  border-radius: 12px;
 }
 
 .feuille-match h2 {
@@ -55,12 +86,13 @@
   gap: 0.75rem;
   margin-top: 0.75rem;
   padding: 1rem;
-  border: 1px solid rgb(128 128 128 / 40%);
-  border-radius: 8px;
+  border: 1px solid var(--ligne);
+  border-radius: 16px;
+  background: var(--surface-1);
 }
 
 .feuille-edition {
-  border: 2px solid #f59f00;
+  border: 2px solid var(--edition);
 }
 
 .groupe {
@@ -80,43 +112,88 @@
   gap: 0.35rem;
 }
 
-button,
-.bouton {
-  font: inherit;
-  padding: 0.35rem 0.75rem;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .choix {
   min-width: 2.4rem;
 }
 
-.choix[aria-pressed='true'] {
-  background: #1971c2;
-  border-color: #1971c2;
-  color: #fff;
+/* Sélection = fond inversé + coche, jamais la couleur seule */
+.choix[aria-pressed='true'],
+.choix[aria-pressed='true']:hover {
+  background: var(--texte);
+  border-color: var(--texte);
+  color: var(--fond);
+  font-weight: 700;
 }
 
-.principal {
-  background: #2f9e44;
-  border-color: #2f9e44;
-  color: #fff;
-  font-weight: 600;
+.choix[aria-pressed='true']::before {
+  content: '✓';
+}
+
+.principal,
+.principal:hover:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--encre);
+  font-family: var(--police-chiffres);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.feuille-edition .principal {
+  background: var(--edition);
+  border-color: var(--edition);
 }
 
 .danger {
-  border-color: #e03131;
-  color: #e03131;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Choix de l'action : gros boutons ; l'action choisie passe en jaune « Ballon »,
+   comme les onglets de la maquette (avec la coche : jamais la couleur seule). */
+.actions .choix {
+  min-height: 50px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.actions .choix[aria-pressed='true'],
+.actions .choix[aria-pressed='true']:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--encre);
+}
+
+.actions .choix[aria-pressed='true'] kbd {
+  background: var(--encre);
+  border-color: var(--encre);
+  color: var(--accent);
+}
+
+/* Détail de l'action : un encadré à part, en retrait, relié par la couleur à
+   l'action choisie. */
+.details-action {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--ligne);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--fond);
+}
+
+.details-action.details-vide {
+  border-left-color: var(--ligne);
+}
+
+.details-action .aide {
+  margin: 0;
+}
+
+.details-action .choix:not([aria-pressed='true']) {
+  background: var(--surface-1);
 }
 
 /* Grille des zones : 3 colonnes, ligne avant (au filet) en haut */
@@ -130,8 +207,24 @@ button:disabled {
   grid-column: 1 / -1;
   text-align: center;
   font-size: 0.75rem;
-  opacity: 0.7;
-  border-bottom: 3px double currentColor;
+  color: var(--texte-attenue);
+  border-bottom: 3px double var(--terrain-ligne);
+}
+
+.zones .choix,
+.details-action .zones .choix:not([aria-pressed='true']) {
+  min-height: 40px;
+  border-color: var(--terrain-ligne);
+  background: var(--terrain);
+  font-family: var(--police-chiffres);
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.zones .choix[aria-pressed='true'] {
+  background: var(--texte);
+  border-color: var(--texte);
+  color: var(--fond);
 }
 
 .note {
@@ -165,7 +258,7 @@ button:disabled {
 .journal td {
   padding: 0.35rem 0.5rem;
   text-align: left;
-  border-bottom: 1px solid rgb(128 128 128 / 25%);
+  border-bottom: 1px solid var(--ligne);
 }
 
 .journal tbody tr {
@@ -173,11 +266,11 @@ button:disabled {
 }
 
 .journal tbody tr:hover {
-  background: rgb(128 128 128 / 12%);
+  background: var(--surface-2);
 }
 
 .journal tr.en-edition {
-  background: rgb(245 159 0 / 20%);
+  background: rgb(255 159 28 / 14%);
 }
 
 .journal .temps {
@@ -190,7 +283,8 @@ button:disabled {
 }
 
 .journal .gestion button {
-  padding: 0.15rem 0.5rem;
+  min-height: 36px;
+  padding: 0 0.6rem;
   margin-left: 0.25rem;
 }
 

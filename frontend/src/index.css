@@ -1,15 +1,189 @@
+/* Identité visuelle VolleyAnalytics.
+   Les couleurs viennent de la maquette (« Identité visuelle ») : thème sombre par
+   défaut, thème clair via <html data-theme="clair">. Tout le CSS de l'application
+   utilise ces variables plutôt que des couleurs en dur. */
+
 :root {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Fonds */
+  --fond: #0b1018; /* Nuit */
+  --surface-1: #111925; /* Ardoise : panneaux */
+  --surface-2: #182233; /* boutons, champs */
+  --surface-3: #223047; /* survol */
+  --ligne: #2a3649;
+  --texte: #edf1f7; /* Craie */
+  --texte-attenue: #9daabd;
+  --accent: #ffc83d; /* Ballon : action, sélection */
+  --accent-texte: #ffc83d; /* accent utilisé comme couleur de texte */
+  --encre: #0b1018; /* texte posé sur l'accent */
+  --terrain: #10294a; /* Parquet bleu */
+  --terrain-ligne: #36598a;
+  --edition: #ff9f1c; /* mode modification */
+  --video: #05080d;
+  --danger: #ff6b6b;
+
+  /* Postes : toujours lettre + couleur */
+  --poste-passeur: #ffc83d;
+  --poste-receptionneur: #5aaeff;
+  --poste-central: #ff8a50;
+  --poste-pointu: #c39bff;
+  --poste-libero: #3ddc97;
+
+  /* Qualité : symbole + couleur */
+  --qualite-3: #3ddc97; /* # */
+  --qualite-2: #7cc4ff; /* + */
+  --qualite-1: #ffb547; /* − */
+  --qualite-0: #ff6b6b; /* = */
+
+  --police-texte: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --police-chiffres: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+
+  font-family: var(--police-texte);
   line-height: 1.5;
-  color-scheme: light dark;
+  color-scheme: dark;
+  color: var(--texte);
+  background: var(--fond);
+}
+
+:root[data-theme='clair'] {
+  --fond: #eef1f5;
+  --surface-1: #ffffff;
+  --surface-2: #f3f5f8;
+  --surface-3: #e4e9f0;
+  --ligne: #d3dae4;
+  --texte: #0e1520;
+  --texte-attenue: #55606f;
+  --accent-texte: #7a5000; /* le jaune seul n'est pas lisible sur fond clair */
+  --terrain: #dce7f5;
+  --terrain-ligne: #8ea8c9;
+  --edition: #c25a00;
+  --video: #0b1018;
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
 }
 
 main {
-  max-width: 72rem;
+  max-width: 120rem;
   margin: 0 auto;
-  padding: 2rem 1.5rem;
+  padding: 1.5rem 1.25rem;
+}
+
+a {
+  color: var(--texte);
+}
+
+a:hover {
+  color: var(--accent-texte);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Scores, numéros, minutage */
+.num {
+  font-family: var(--police-chiffres);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Petit titre en capitales */
+.cap {
+  font: 600 11px/1.2 var(--police-texte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-attenue);
+}
+
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--ligne);
+  background: var(--fond);
+  color: var(--texte-attenue);
+  font: 600 11px/1 var(--police-texte);
+}
+
+/* Boutons : cibles de 44 px minimum */
+button,
+.bouton {
+  font: inherit;
+  font-weight: 500;
+  min-height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--ligne);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--texte);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+button:hover:not(:disabled),
+.bouton:hover {
+  background: var(--surface-3);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* En-tête */
+.entete {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 64px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--ligne);
+  background: var(--surface-1);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--police-chiffres);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.logo-accent {
+  color: var(--accent-texte);
+}
+
+.logo svg {
+  stroke: var(--accent);
+}
+
+.entete .espace {
+  flex: 1;
+}
+
+.statut {
+  color: var(--texte-attenue);
+  font-size: 0.9rem;
 }
