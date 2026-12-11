@@ -4,15 +4,15 @@ import type { Action, Equipe, Evenement, Joueur, Match, Resultat } from '../api/
 import type { ControleLecteur } from '../lecteur/LecteurVideo'
 import { formaterTemps } from '../lecteur/temps'
 import { enTrainDEcrire } from '../lecteur/useRaccourcis'
-import { ACTIONS, GRILLE_ZONES, QUALITES, RESULTATS, SETS, actionAvecZone, messagesErreur } from './libelles'
+import { ACTIONS, LIBELLE_ACTION, RESULTATS, SETS, messagesErreur } from './libelles'
 
 interface Brouillon {
   set: number
   equipe: number
   joueur: number | null
   action: Action | null
-  zone: number | null
-  qualite: number | null
+  /** Passe : le joueur servi. */
+  cible: number | null
   resultat: Resultat | null
   note: string
   /** Moment de l'action dans la vidéo, relevé au premier clic. */
@@ -32,7 +32,7 @@ interface Props {
   onFinEdition: () => void
 }
 
-const CHAMPS_VIDES = { joueur: null, action: null, zone: null, qualite: null, resultat: null, note: '', t: null }
+const CHAMPS_VIDES = { joueur: null, action: null, cible: null, resultat: null, note: '', t: null }
 
 /** Sort du champ texte en cours (la note) : les lettres redeviennent des raccourcis. */
 function quitterChampTexte() {
@@ -73,6 +73,37 @@ function Choix(props: { actif: boolean; onClick: () => void; children: ReactNode
 }
 
 /**
+ * Liste de joueurs à choisir dans le détail d'une action (serveur, joueur servi).
+ * Les 9 premiers ont un raccourci : leur position dans la liste.
+ */
+function ListeJoueurs(props: {
+  titre: string
+  joueurs: Joueur[]
+  choisi: number | null
+  onChoix: (id: number) => void
+  vide: string
+}) {
+  return (
+    <Groupe titre={props.titre} className="cibles">
+      {props.joueurs.length === 0 ? (
+        <span className="aide">{props.vide}</span>
+      ) : (
+        props.joueurs.map((j, i) => (
+          <Choix
+            key={j.id}
+            actif={props.choisi === j.id}
+            onClick={() => props.onChoix(j.id)}
+            label={`${props.titre} #${j.numero} ${j.prenom} ${j.nom}`.trim()}
+          >
+            {i < 9 && <kbd>{i + 1}</kbd>} <span className="num">#{j.numero}</span> {j.prenom || j.nom}
+          </Choix>
+        ))
+      )}
+    </Groupe>
+  )
+}
+
+/**
  * La « feuille » de saisie sous le lecteur : on y note une action comme on
  * l'écrirait sur papier, et elle est horodatée sur la vidéo.
  */
@@ -85,8 +116,7 @@ export function PanneauSaisie(props: Props) {
           equipe: enEdition.equipe,
           joueur: enEdition.joueur,
           action: enEdition.action,
-          zone: enEdition.zone,
-          qualite: enEdition.qualite,
+          cible: enEdition.cible,
           resultat: enEdition.resultat || null,
           note: enEdition.note,
           t: enEdition.t_video,
@@ -104,19 +134,30 @@ export function PanneauSaisie(props: Props) {
     setBrouillon({ ...brouillon, t: brouillon.t ?? (horodater ? lireTemps() : null), ...partiel })
     setErreurs([])
   }
-  const basculer = <K extends 'joueur' | 'zone' | 'qualite' | 'resultat'>(champ: K, valeur: Brouillon[K]) =>
+  const basculer = <K extends 'cible' | 'resultat'>(champ: K, valeur: Brouillon[K]) =>
     modifier({ [champ]: brouillon[champ] === valeur ? null : valeur } as Partial<Brouillon>)
 
-  /** Changer d'action efface son résultat ; la zone et la qualité ne restent que pour la passe. */
+  /**
+   * Changer d'action efface son résultat, et les joueurs qui ne s'affichent plus :
+   * le serveur n'existe que pour le service, le joueur servi que pour la passe.
+   */
   const choisirAction = (action: Action) => {
     const suivante = brouillon.action === action ? null : action
     modifier({
       action: suivante,
       resultat: null,
-      ...(actionAvecZone(suivante) ? {} : { zone: null, qualite: null }),
+      ...(suivante === 'S' ? {} : { joueur: null }),
+      ...(suivante === 'P' ? {} : { cible: null }),
     })
   }
+  const choisirJoueur = (id: number) => modifier({ joueur: brouillon.joueur === id ? null : id })
   const resultats = brouillon.action ? RESULTATS[brouillon.action] : []
+  const joueursEquipe = joueurs.filter((j) => j.equipe === brouillon.equipe).sort((a, b) => a.numero - b.numero)
+  // Joueurs à qui passer : ceux de l'équipe, sauf les libéros (un libéro
+  // n'attaque pas au-dessus du filet). Les 9 premiers ont un raccourci.
+  const ciblesPasse = joueursEquipe.filter((j) => j.poste !== 'LIB')
+  // Serveurs possibles : tous sauf les libéros, qui ne servent pas (règle FIVB).
+  const serveurs = joueursEquipe.filter((j) => j.poste !== 'LIB')
 
   const effacer = () => {
     setBrouillon((b) => ({ ...b, ...CHAMPS_VIDES }))
@@ -142,8 +183,9 @@ export function PanneauSaisie(props: Props) {
       equipe: brouillon.equipe,
       joueur: brouillon.joueur,
       action: brouillon.action,
-      zone: actionAvecZone(brouillon.action) ? brouillon.zone : null,
-      qualite: actionAvecZone(brouillon.action) ? brouillon.qualite : null,
+      // Zone et qualité ne sont plus saisies : on ne les envoie pas, pour garder
+      // celles des anciennes actions.
+      cible: brouillon.action === 'P' ? brouillon.cible : null,
       resultat: brouillon.resultat ?? '',
       note: brouillon.note,
     }
@@ -165,13 +207,18 @@ export function PanneauSaisie(props: Props) {
   }
 
   /**
-   * Chiffre tapé après l'action. Passe : le premier chiffre donne la zone (1 à 6),
-   * le suivant la qualité (0 à 3). Autres actions : le n-ième résultat.
+   * Chiffre tapé après l'action : le n-ième résultat. Pour une passe, le premier
+   * chiffre donne d'abord le joueur servi (sa position dans la liste, 1 à 9),
+   * le suivant l'efficacité (1 à 3).
    */
   const raccourciChiffre = (chiffre: number): (() => void) | null => {
-    if (brouillon.action === 'P') {
-      if (brouillon.zone === null) return chiffre >= 1 && chiffre <= 6 ? () => basculer('zone', chiffre) : null
-      return chiffre <= 3 ? () => basculer('qualite', chiffre) : null
+    if (brouillon.action === 'S' && brouillon.joueur === null) {
+      const serveur = chiffre >= 1 ? serveurs[chiffre - 1] : undefined
+      return serveur ? () => choisirJoueur(serveur.id) : null
+    }
+    if (brouillon.action === 'P' && brouillon.cible === null) {
+      const cible = chiffre >= 1 ? ciblesPasse[chiffre - 1] : undefined
+      return cible ? () => basculer('cible', cible.id) : null
     }
     const resultat = resultats[chiffre - 1]
     return resultat ? () => basculer('resultat', resultat.code) : null
@@ -202,8 +249,6 @@ export function PanneauSaisie(props: Props) {
     return () => window.removeEventListener('keydown', ecouteur)
   }, [])
 
-  const joueursEquipe = joueurs.filter((j) => j.equipe === brouillon.equipe).sort((a, b) => a.numero - b.numero)
-
   return (
     <form
       className={`feuille ${enEdition ? 'feuille-edition' : ''}`}
@@ -226,33 +271,15 @@ export function PanneauSaisie(props: Props) {
             <Choix
               key={eq.id}
               actif={brouillon.equipe === eq.id}
-              onClick={() => modifier({ equipe: eq.id, joueur: brouillon.equipe === eq.id ? brouillon.joueur : null })}
+              onClick={() =>
+                brouillon.equipe !== eq.id && modifier({ equipe: eq.id, joueur: null, cible: null })
+              }
             >
               {eq.nom}
             </Choix>
           ))}
         </Groupe>
       </div>
-
-      <Groupe titre="Joueur">
-        {joueursEquipe.length === 0 ? (
-          <span className="aide">
-            Aucun joueur pour cette équipe (à ajouter dans <a href="/admin/scouting/joueur/">l'administration</a>).
-          </span>
-        ) : (
-          joueursEquipe.map((j) => (
-            <Choix
-              key={j.id}
-              actif={brouillon.joueur === j.id}
-              onClick={() => basculer('joueur', j.id)}
-              title={`${j.prenom} ${j.nom}`.trim()}
-              label={`#${j.numero} ${j.prenom} ${j.nom}`.trim()}
-            >
-              {j.numero}
-            </Choix>
-          ))
-        )}
-      </Groupe>
 
       <Groupe titre="Action" className="actions">
         {ACTIONS.map((a) => (
@@ -267,12 +294,29 @@ export function PanneauSaisie(props: Props) {
         aria-label="Détail de l'action"
       >
         <span className="cap">
-          {brouillon.action ? `Détail · ${ACTIONS.find((a) => a.code === brouillon.action)?.libelle}` : 'Détail'}
+          {brouillon.action ? `Détail · ${LIBELLE_ACTION[brouillon.action]}` : 'Détail'}
         </span>
         {!brouillon.action && <p className="aide">Choisissez d'abord une action.</p>}
-        {brouillon.action === 'D' && <p className="aide">Rien de plus à préciser pour une défense.</p>}
+        {brouillon.action === 'S' && (
+          <ListeJoueurs
+            titre="Serveur"
+            joueurs={serveurs}
+            choisi={brouillon.joueur}
+            onChoix={choisirJoueur}
+            vide="Aucun serveur dans cette équipe."
+          />
+        )}
+        {brouillon.action === 'P' && (
+          <ListeJoueurs
+            titre="Passe vers"
+            joueurs={ciblesPasse}
+            choisi={brouillon.cible}
+            onChoix={(id) => basculer('cible', id)}
+            vide="Aucun attaquant dans cette équipe."
+          />
+        )}
         {resultats.length > 0 && (
-          <Groupe titre="Résultat">
+          <Groupe titre={brouillon.action === 'P' ? 'Efficacité' : 'Résultat'}>
             {resultats.map((r, i) => (
               <Choix
                 key={r.code}
@@ -285,37 +329,17 @@ export function PanneauSaisie(props: Props) {
             ))}
           </Groupe>
         )}
-
-        {actionAvecZone(brouillon.action) && (
+        {brouillon.action === 'S' && (
           <p className="aide">
-            Au clavier : le chiffre de la zone, puis celui de la qualité. Ex. <kbd>4</kbd> <kbd>3</kbd> = zone 4,
-            qualité 3.
+            Au clavier : le chiffre du serveur, puis celui du résultat. Ex. <kbd>2</kbd> <kbd>1</kbd> = 2ᵉ joueur de
+            la liste, ace.
           </p>
         )}
-        {actionAvecZone(brouillon.action) && (
-          <div className="ligne">
-            <Groupe titre="Zone" className="zones">
-              <span className="filet">filet</span>
-              {GRILLE_ZONES.flat().map((z) => (
-                <Choix key={z} actif={brouillon.zone === z} onClick={() => basculer('zone', z)} label={`Zone ${z}`}>
-                  {z}
-                </Choix>
-              ))}
-            </Groupe>
-            <Groupe titre="Qualité">
-              {QUALITES.map((q) => (
-                <Choix
-                  key={q}
-                  actif={brouillon.qualite === q}
-                  onClick={() => basculer('qualite', q)}
-                  title="0 = erreur … 3 = parfait"
-                  label={`Qualité ${q}`}
-                >
-                  {q}
-                </Choix>
-              ))}
-            </Groupe>
-          </div>
+        {brouillon.action === 'P' && (
+          <p className="aide">
+            Au clavier : le chiffre du joueur servi, puis l'efficacité de son attaque. Ex. <kbd>2</kbd>{' '}
+            <kbd>3</kbd> = 2ᵉ joueur de la liste, point direct.
+          </p>
         )}
       </section>
 

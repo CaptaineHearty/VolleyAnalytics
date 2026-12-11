@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { GRILLE_ZONES, RESULTATS, detailEvenement, messagesErreur, nomMatch } from './libelles'
+import { ACTIONS, LIBELLE_ACTION, RESULTATS, detailEvenement, messagesErreur, nomMatch } from './libelles'
 
 describe('messagesErreur', () => {
   it("détaille les erreurs de validation (400) champ par champ", () => {
@@ -21,10 +21,11 @@ describe('messagesErreur', () => {
   })
 })
 
-describe('GRILLE_ZONES', () => {
-  it('place la ligne avant (2, 3, 4) au filet et la ligne arrière (1, 5, 6) derrière', () => {
-    expect([...GRILLE_ZONES[0]].sort()).toEqual([2, 3, 4])
-    expect([...GRILLE_ZONES[1]].sort()).toEqual([1, 5, 6])
+describe('ACTIONS', () => {
+  it('ne propose plus la défense ni l’attaque, mais sait encore les nommer', () => {
+    expect(ACTIONS.map((a) => a.code)).toEqual(['S', 'R', 'P', 'B'])
+    expect(LIBELLE_ACTION.D).toBe('Défense')
+    expect(LIBELLE_ACTION.A).toBe('Attaque')
   })
 })
 
@@ -60,14 +61,24 @@ describe('RESULTATS', () => {
 
 describe('detailEvenement', () => {
   it('donne le résultat', () => {
-    expect(detailEvenement({ resultat: 'RZ', zone: null, qualite: null })).toBe('Zipette')
+    expect(detailEvenement({ resultat: 'RZ', cible: null, zone: null, qualite: null })).toBe('Zipette')
   })
 
   it('donne la zone et la qualité d’une passe', () => {
-    expect(detailEvenement({ resultat: '', zone: 4, qualite: 0 })).toBe('Zone 4 · Qualité 0')
+    expect(detailEvenement({ resultat: '', cible: null, zone: 4, qualite: 0 })).toBe('Zone 4 · Qualité 0')
+  })
+
+  it('donne le joueur servi d’une passe', () => {
+    const nom = (id: number) => (id === 9 ? '#9 Zoé' : '?')
+    expect(detailEvenement({ resultat: '', cible: 9, zone: null, qualite: 2 }, nom)).toBe('→ #9 Zoé · Qualité 2')
+  })
+
+  it('donne le joueur servi puis l’efficacité', () => {
+    const nom = () => '#9 Zoé'
+    expect(detailEvenement({ resultat: 'P3', cible: 9, zone: null, qualite: null }, nom)).toBe('→ #9 Zoé · Point direct')
   })
 
   it('affiche un tiret quand rien n’est renseigné', () => {
-    expect(detailEvenement({ resultat: '', zone: null, qualite: null })).toBe('—')
+    expect(detailEvenement({ resultat: '', cible: null, zone: null, qualite: null })).toBe('—')
   })
 })

@@ -19,7 +19,7 @@ export function Journal({ evenements, equipes, joueurs, enEditionId, onAller, on
   const lignes = [...evenements].sort((a, b) => b.t_video - a.t_video || b.id - a.id)
 
   const nomEquipe = (id: number) => equipes.find((e) => e.id === id)?.nom ?? '?'
-  const nomJoueur = (id: number | null) => {
+  const nomJoueur = (id: number | null): string => {
     const j = joueurs.find((x) => x.id === id)
     return j ? `#${j.numero} ${j.prenom} ${j.nom}`.trim() : '—'
   }
@@ -60,7 +60,7 @@ export function Journal({ evenements, equipes, joueurs, enEditionId, onAller, on
                 <td>{nomEquipe(ev.equipe)}</td>
                 <td>{nomJoueur(ev.joueur)}</td>
                 <td>{LIBELLE_ACTION[ev.action]}</td>
-                <td>{detailEvenement(ev)}</td>
+                <td>{detailEvenement(ev, nomJoueur)}</td>
                 <td>{ev.note}</td>
                 <td className="gestion" onClick={(e) => e.stopPropagation()}>
                   {aConfirmer === ev.id ? (

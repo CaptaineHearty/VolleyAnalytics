@@ -18,6 +18,8 @@ function base(evenements: Evenement[] = []): BaseFactice {
     joueurs: [
       { id: 10, equipe: 1, nom: 'Martin', prenom: 'Éloïse', numero: 10, poste: '' },
       { id: 11, equipe: 1, nom: 'Petit', prenom: 'Léa', numero: 4, poste: '' },
+      { id: 12, equipe: 1, nom: 'Roux', prenom: 'Inès', numero: 12, poste: 'R4' },
+      { id: 13, equipe: 1, nom: 'Blanc', prenom: 'Lou', numero: 1, poste: 'LIB' },
       { id: 20, equipe: 2, nom: 'Durand', prenom: 'Zoé', numero: 7, poste: '' },
     ],
     matchs: [
@@ -47,6 +49,7 @@ function evenement(partiel: Partial<Evenement>): Evenement {
     equipe: 1,
     joueur: 10,
     action: 'A',
+    cible: null,
     zone: null,
     qualite: null,
     resultat: 'AP',
@@ -91,26 +94,24 @@ afterEach(() => {
 })
 
 describe('feuille du match', () => {
-  it("affiche les équipes et l'effectif de l'équipe choisie", async () => {
-    await ouvrirFeuille()
+  it("affiche les équipes et l'effectif de l'équipe choisie, trié par numéro", async () => {
+    const { user } = await ouvrirFeuille()
     expect(screen.getByRole('heading', { name: 'Évry – Ivry' })).toBeInTheDocument()
-    expect(groupe('Joueur').getByRole('button', { name: '#10 Éloïse Martin' })).toBeInTheDocument()
-    expect(groupe('Joueur').getByRole('button', { name: '#4 Léa Petit' })).toBeInTheDocument()
-    expect(groupe('Joueur').queryByRole('button', { name: /Durand/ })).toBeNull()
-  })
-
-  it("trie l'effectif par numéro", async () => {
-    await ouvrirFeuille()
-    const numeros = groupe('Joueur').getAllByRole('button').map((b) => b.textContent)
-    expect(numeros).toEqual(['4', '10'])
+    expect(screen.queryByRole('group', { name: 'Joueur' })).not.toBeInTheDocument()
+    await user.click(groupe('Action').getByRole('button', { name: 'Service' }))
+    const noms = groupe('Serveur')
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'))
+    expect(noms).toEqual(['Serveur #4 Léa Petit', 'Serveur #10 Éloïse Martin', 'Serveur #12 Inès Roux'])
   })
 
   it("changer d'équipe montre l'effectif adverse et retire le joueur choisi", async () => {
     const { user } = await ouvrirFeuille()
-    await user.click(groupe('Joueur').getByRole('button', { name: '#10 Éloïse Martin' }))
+    await user.click(groupe('Action').getByRole('button', { name: 'Service' }))
+    await user.click(groupe('Serveur').getByRole('button', { name: 'Serveur #10 Éloïse Martin' }))
     await user.click(groupe('Équipe').getByRole('button', { name: 'Ivry' }))
-    expect(groupe('Joueur').getByRole('button', { name: '#7 Zoé Durand' })).toHaveAttribute('aria-pressed', 'false')
-    expect(groupe('Joueur').queryByRole('button', { name: /Martin/ })).toBeNull()
+    expect(groupe('Serveur').getByRole('button', { name: 'Serveur #7 Zoé Durand' })).toHaveAttribute('aria-pressed', 'false')
+    expect(groupe('Serveur').queryByRole('button', { name: /Martin/ })).toBeNull()
   })
 
   it('propose un lien CSV pour exporter le match', async () => {
@@ -128,12 +129,12 @@ describe('saisie à la souris', () => {
   it("horodate l'action au premier clic, pas à la validation", async () => {
     const { api, user } = await ouvrirFeuille()
     regler(12.48)
-    await user.click(groupe('Joueur').getByRole('button', { name: '#10 Éloïse Martin' }))
+    await user.click(groupe('Action').getByRole('button', { name: 'Service' }))
     expect(screen.getByLabelText("Moment de l'action")).toHaveTextContent('Moment : 0:12.48')
     regler(15) // la vidéo continue pendant qu'on remplit
-    await user.click(groupe('Action').getByRole('button', { name: 'Attaque' }))
-    await user.click(groupe('Résultat').getByRole('button', { name: 'Point direct' }))
-    await user.type(screen.getByLabelText('Note'), 'diagonale')
+    await user.click(groupe('Serveur').getByRole('button', { name: 'Serveur #10 Éloïse Martin' }))
+    await user.click(groupe('Résultat').getByRole('button', { name: 'Ace' }))
+    await user.type(screen.getByLabelText('Note'), 'flottant')
     await user.click(screen.getByRole('button', { name: 'Valider (Entrée)' }))
 
     const [post] = api.appels('POST', '/api/evenements/')
@@ -143,17 +144,16 @@ describe('saisie à la souris', () => {
       set_num: 1,
       equipe: 1,
       joueur: 10,
-      action: 'A',
-      zone: null,
-      qualite: null,
-      resultat: 'AP',
-      note: 'diagonale',
+      action: 'S',
+      cible: null,
+      resultat: 'SA',
+      note: 'flottant',
     })
     const ligne = await screen.findByRole('row', { name: /0:12.48/ })
     expect(ligne).toHaveTextContent('#10 Éloïse Martin')
-    expect(ligne).toHaveTextContent('Attaque')
-    expect(ligne).toHaveTextContent('Point direct')
-    expect(ligne).toHaveTextContent('diagonale')
+    expect(ligne).toHaveTextContent('Service')
+    expect(ligne).toHaveTextContent('Ace')
+    expect(ligne).toHaveTextContent('flottant')
   })
 
   it('remet la feuille à blanc après validation, en gardant le set et l’équipe', async () => {
@@ -172,11 +172,11 @@ describe('saisie à la souris', () => {
   it('un second clic sur un choix le retire', async () => {
     const { user } = await ouvrirFeuille()
     await user.click(groupe('Action').getByRole('button', { name: 'Passe' }))
-    const zone = groupe('Zone').getByRole('button', { name: 'Zone 2' })
-    await user.click(zone)
-    expect(zone).toHaveAttribute('aria-pressed', 'true')
-    await user.click(zone)
-    expect(zone).toHaveAttribute('aria-pressed', 'false')
+    const efficacite = groupe('Efficacité').getByRole('button', { name: 'Passée sans faute' })
+    await user.click(efficacite)
+    expect(efficacite).toHaveAttribute('aria-pressed', 'true')
+    await user.click(efficacite)
+    expect(efficacite).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('« Reprendre le temps actuel » corrige le moment relevé', async () => {
@@ -190,7 +190,7 @@ describe('saisie à la souris', () => {
 
   it("refuse de valider sans action", async () => {
     const { api, user } = await ouvrirFeuille()
-    await user.click(groupe('Joueur').getByRole('button', { name: '#10 Éloïse Martin' }))
+    await user.click(groupe('Équipe').getByRole('button', { name: 'Ivry' }))
     await user.click(screen.getByRole('button', { name: 'Valider (Entrée)' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Choisissez une action.')
     expect(api.appels('POST', '/api/evenements/')).toHaveLength(0)
@@ -207,7 +207,7 @@ describe('saisie à la souris', () => {
   it("affiche les erreurs renvoyées par l'API", async () => {
     const api = creerApiFactice(base(), (a) =>
       a.methode === 'POST' && a.chemin === '/api/evenements/'
-        ? { status: 400, corps: { zone: ['Assurez-vous que cette valeur est inférieure ou égale à 6.'] } }
+        ? { status: 400, corps: { resultat: ["Ce résultat ne correspond pas à l'action."] } }
         : undefined,
     )
     const user = userEvent.setup()
@@ -215,9 +215,9 @@ describe('saisie à la souris', () => {
     await chargerVideo(user)
     await user.selectOptions(await screen.findByLabelText('Match'), '5')
     await screen.findByRole('form', { name: "Saisie d'une action" })
-    await user.click(groupe('Action').getByRole('button', { name: 'Attaque' }))
+    await user.click(groupe('Action').getByRole('button', { name: 'Service' }))
     await user.click(screen.getByRole('button', { name: 'Valider (Entrée)' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('zone : Assurez-vous')
+    expect(await screen.findByRole('alert')).toHaveTextContent('resultat : Ce résultat')
     expect(api.base.evenements).toHaveLength(0)
   })
 })
@@ -233,9 +233,7 @@ describe('résultat selon l’action', () => {
   it.each([
     ['Service', ['Ace', 'Service passé', 'Faute directe']],
     ['Réception', ['Zipette', 'Zone A', 'Zone B', 'Zone C']],
-    ['Attaque', ['Point direct', 'Faute directe', 'Ni point ni faute']],
     ['Bloc', ['Bloc défensif', 'Bloc offensif']],
-    ['Défense', []],
     ['Passe', []],
   ])('%s propose : %j', async (action, attendus) => {
     const { user } = await ouvrirFeuille()
@@ -243,35 +241,79 @@ describe('résultat selon l’action', () => {
     expect(resultatsAffiches()).toEqual(attendus)
   })
 
-  it('seule la passe montre la zone et la qualité', async () => {
+  it('la défense et l’attaque ne sont plus proposées', async () => {
+    await ouvrirFeuille()
+    expect(groupe('Action').queryByRole('button', { name: 'Défense' })).not.toBeInTheDocument()
+    expect(groupe('Action').queryByRole('button', { name: 'Attaque' })).not.toBeInTheDocument()
+  })
+
+  it('la passe note l’efficacité de l’attaque, de 1 à 3', async () => {
     const { user } = await ouvrirFeuille()
-    expect(screen.queryByRole('group', { name: 'Zone' })).not.toBeInTheDocument()
     await user.click(groupe('Action').getByRole('button', { name: 'Passe' }))
-    expect(screen.getByRole('group', { name: 'Zone' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Qualité' })).toBeInTheDocument()
-    await user.click(groupe('Action').getByRole('button', { name: 'Défense' }))
-    expect(screen.queryByRole('group', { name: 'Zone' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'Résultat' })).not.toBeInTheDocument()
+    const boutons = groupe('Efficacité').getAllByRole('button')
+    expect(boutons.map((b) => b.textContent)).toEqual(['1 Faute directe', '2 Passée sans faute', '3 Point direct'])
   })
 
-  it('une passe envoie sa zone et sa qualité, sans résultat', async () => {
+  it('seule la passe montre le joueur servi et l’efficacité', async () => {
+    const { user } = await ouvrirFeuille()
+    expect(screen.queryByRole('group', { name: 'Passe vers' })).not.toBeInTheDocument()
+    await user.click(groupe('Action').getByRole('button', { name: 'Passe' }))
+    expect(screen.getByRole('group', { name: 'Passe vers' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Efficacité' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Qualité' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Zone' })).not.toBeInTheDocument()
+    await user.click(groupe('Action').getByRole('button', { name: 'Bloc' }))
+    expect(screen.queryByRole('group', { name: 'Passe vers' })).not.toBeInTheDocument()
+  })
+
+  it('le joueur servi exclut les libéros', async () => {
+    const { user } = await ouvrirFeuille()
+    await user.click(groupe('Action').getByRole('button', { name: 'Passe' }))
+    const noms = groupe('Passe vers')
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label'))
+    expect(noms).toEqual(['Passe vers #4 Léa Petit', 'Passe vers #10 Éloïse Martin', 'Passe vers #12 Inès Roux'])
+  })
+
+  it('le joueur choisi comme serveur reste disponible pour la passe', async () => {
+    // Régression : il disparaissait de « Passe vers », pris pour le passeur.
+    const b = base()
+    b.joueurs = [{ id: 99, equipe: 1, nom: '', prenom: 'Alan', numero: 99, poste: '' }]
+    creerApiFactice(b)
+    const user = userEvent.setup()
+    render(<EcranSaisie />)
+    await user.selectOptions(await screen.findByLabelText('Match'), '5')
+    await screen.findByRole('form', { name: "Saisie d'une action" })
+    await user.click(groupe('Action').getByRole('button', { name: 'Service' }))
+    await user.click(groupe('Serveur').getByRole('button', { name: 'Serveur #99 Alan' }))
+    await user.click(groupe('Action').getByRole('button', { name: 'Passe' }))
+    expect(groupe('Passe vers').getByRole('button', { name: 'Passe vers #99 Alan' })).toBeInTheDocument()
+  })
+
+  it('le serveur est effacé quand on passe à une autre action', async () => {
+    const { api, user } = await ouvrirFeuille()
+    await user.keyboard('s2')
+    await user.keyboard('r1{Enter}')
+    expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({ action: 'R', joueur: null, resultat: 'RZ' })
+  })
+
+  it('une passe envoie le joueur servi et l’efficacité', async () => {
     const { api, user } = await ouvrirFeuille()
     await user.click(groupe('Action').getByRole('button', { name: 'Passe' }))
-    await user.click(groupe('Zone').getByRole('button', { name: 'Zone 4' }))
-    await user.click(groupe('Qualité').getByRole('button', { name: 'Qualité 3' }))
+    await user.click(groupe('Passe vers').getByRole('button', { name: 'Passe vers #12 Inès Roux' }))
+    await user.click(groupe('Efficacité').getByRole('button', { name: 'Point direct' }))
     await user.click(screen.getByRole('button', { name: 'Valider (Entrée)' }))
-    expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({
-      action: 'P',
-      zone: 4,
-      qualite: 3,
-      resultat: '',
-    })
+    const corps = api.appels('POST', '/api/evenements/')[0].corps
+    expect(corps).toMatchObject({ action: 'P', cible: 12, resultat: 'P3' })
+    expect(corps).not.toHaveProperty('zone')
+    expect(corps).not.toHaveProperty('qualite')
+    expect(await screen.findByRole('row', { name: /Passe/ })).toHaveTextContent('→ #12 Inès Roux · Point direct')
   })
 
-  it('changer d’action efface le résultat et la zone', async () => {
+  it('changer d’action efface le résultat et le joueur servi', async () => {
     const { api, user } = await ouvrirFeuille()
     await user.click(groupe('Action').getByRole('button', { name: 'Passe' }))
-    await user.click(groupe('Zone').getByRole('button', { name: 'Zone 2' }))
+    await user.click(groupe('Passe vers').getByRole('button', { name: 'Passe vers #10 Éloïse Martin' }))
     await user.click(groupe('Action').getByRole('button', { name: 'Service' }))
     await user.click(groupe('Résultat').getByRole('button', { name: 'Ace' }))
     await user.click(groupe('Action').getByRole('button', { name: 'Bloc' }))
@@ -279,11 +321,11 @@ describe('résultat selon l’action', () => {
     await user.click(screen.getByRole('button', { name: 'Valider (Entrée)' }))
     expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({
       action: 'B',
-      zone: null,
-      qualite: null,
+      cible: null,
       resultat: '',
     })
   })
+
 })
 
 describe('saisie au clavier', () => {
@@ -296,24 +338,58 @@ describe('saisie au clavier', () => {
     expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({ action: 'R', resultat: 'RB' })
   })
 
-  it('passe : premier chiffre = zone, second = qualité', async () => {
+  it('passe : premier chiffre = joueur servi, second = efficacité', async () => {
     const { api, user } = await ouvrirFeuille()
-    await user.keyboard('p43')
-    expect(groupe('Zone').getByRole('button', { name: 'Zone 4' })).toHaveAttribute('aria-pressed', 'true')
-    expect(groupe('Qualité').getByRole('button', { name: 'Qualité 3' })).toHaveAttribute('aria-pressed', 'true')
+    // Liste : #4 Léa, #10 Éloïse, #12 Inès (le libéro #1 n'y est pas).
+    await user.keyboard('p23')
+    expect(groupe('Passe vers').getByRole('button', { name: 'Passe vers #10 Éloïse Martin' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(groupe('Efficacité').getByRole('button', { name: 'Point direct' })).toHaveAttribute('aria-pressed', 'true')
     await user.keyboard('{Enter}')
-    expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({ action: 'P', zone: 4, qualite: 3 })
+    expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({ action: 'P', cible: 10, resultat: 'P3' })
   })
 
-  it('passe : zone hors terrain et qualité hors échelle ignorées', async () => {
+  it('passe : chiffre sans joueur et efficacité hors échelle ignorés', async () => {
     const { user } = await ouvrirFeuille()
-    await user.keyboard('p7')
-    expect(groupe('Zone').getAllByRole('button').every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
-    await user.keyboard('25')
-    expect(groupe('Zone').getByRole('button', { name: 'Zone 2' })).toHaveAttribute('aria-pressed', 'true')
-    expect(groupe('Qualité').getAllByRole('button').every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
+    const aucun = (nom: string) => groupe(nom).getAllByRole('button').every((b) => b.getAttribute('aria-pressed') === 'false')
+    await user.keyboard('p0')
+    expect(aucun('Passe vers')).toBe(true)
+    await user.keyboard('7')
+    expect(aucun('Passe vers')).toBe(true)
+    await user.keyboard('35')
+    expect(groupe('Passe vers').getByRole('button', { name: 'Passe vers #12 Inès Roux' })).toHaveAttribute('aria-pressed', 'true')
+    expect(aucun('Efficacité')).toBe(true)
     await user.keyboard('0')
-    expect(groupe('Qualité').getByRole('button', { name: 'Qualité 0' })).toHaveAttribute('aria-pressed', 'true')
+    expect(aucun('Efficacité')).toBe(true)
+    await user.keyboard('1')
+    expect(groupe('Efficacité').getByRole('button', { name: 'Faute directe' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('service : premier chiffre = serveur, second = résultat', async () => {
+    const { api, user } = await ouvrirFeuille()
+    // Serveurs : #4 Léa, #10 Éloïse, #12 Inès (le libéro #1 ne sert pas).
+    await user.keyboard('s31')
+    expect(groupe('Serveur').getByRole('button', { name: 'Serveur #12 Inès Roux' })).toHaveAttribute('aria-pressed', 'true')
+    expect(groupe('Résultat').getByRole('button', { name: 'Ace' })).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{Enter}')
+    expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({ action: 'S', joueur: 12, resultat: 'SA' })
+  })
+
+  it('service : une fois le serveur choisi, le chiffre donne le résultat', async () => {
+    const { user } = await ouvrirFeuille()
+    await user.keyboard('s')
+    await user.click(groupe('Serveur').getByRole('button', { name: 'Serveur #4 Léa Petit' }))
+    await user.keyboard('3')
+    expect(groupe('Serveur').getByRole('button', { name: 'Serveur #4 Léa Petit' })).toHaveAttribute('aria-pressed', 'true')
+    expect(groupe('Résultat').getByRole('button', { name: 'Faute directe' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('service : le libéro n’est pas proposé comme serveur', async () => {
+    const { user } = await ouvrirFeuille()
+    await user.keyboard('s')
+    expect(groupe('Serveur').queryByRole('button', { name: /#1 Lou Blanc/ })).not.toBeInTheDocument()
   })
 
   it('un chiffre sans résultat correspondant ne fait rien', async () => {
@@ -333,16 +409,16 @@ describe('saisie au clavier', () => {
 
   it('Échap efface la saisie en cours', async () => {
     const { user } = await ouvrirFeuille()
-    await user.keyboard('d')
+    await user.keyboard('b')
     await user.keyboard('{Escape}')
-    expect(groupe('Action').getByRole('button', { name: 'Défense' })).toHaveAttribute('aria-pressed', 'false')
+    expect(groupe('Action').getByRole('button', { name: 'Bloc' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('les lettres tapées dans la note restent du texte', async () => {
     const { user } = await ouvrirFeuille()
     await user.type(screen.getByLabelText('Note'), 'bras')
     expect(screen.getByLabelText('Note')).toHaveValue('bras')
-    for (const libelle of ['Bloc', 'Réception', 'Attaque']) {
+    for (const libelle of ['Bloc', 'Réception', 'Passe']) {
       expect(groupe('Action').getByRole('button', { name: libelle })).toHaveAttribute('aria-pressed', 'false')
     }
   })
@@ -356,13 +432,13 @@ describe('saisie au clavier', () => {
 
   it('après une note validée au clic, la lettre suivante choisit une action', async () => {
     const { api, user } = await ouvrirFeuille()
-    await user.keyboard('a')
+    await user.keyboard('s')
     await user.type(screen.getByLabelText('Note'), 'feinte')
     await user.click(screen.getByRole('button', { name: 'Valider (Entrée)' }))
     await screen.findByRole('row', { name: /feinte/ })
-    await user.keyboard('d{Enter}')
+    await user.keyboard('b{Enter}')
     expect(screen.getByLabelText('Note')).toHaveValue('')
-    expect(api.appels('POST', '/api/evenements/')[1].corps).toMatchObject({ action: 'D', note: '' })
+    expect(api.appels('POST', '/api/evenements/')[1].corps).toMatchObject({ action: 'B', note: '' })
   })
 
   it('après Entrée dans la note, on enchaîne au clavier', async () => {
@@ -377,7 +453,7 @@ describe('saisie au clavier', () => {
   it('cliquer un choix pendant l’écriture d’une note fait sortir de la note', async () => {
     const { user } = await ouvrirFeuille()
     await user.type(screen.getByLabelText('Note'), 'x')
-    await user.click(groupe('Joueur').getByRole('button', { name: '#10 Éloïse Martin' }))
+    await user.click(groupe('Équipe').getByRole('button', { name: 'Ivry' }))
     await user.keyboard('b')
     expect(screen.getByLabelText('Note')).toHaveValue('x')
     expect(groupe('Action').getByRole('button', { name: 'Bloc' })).toHaveAttribute('aria-pressed', 'true')
@@ -418,17 +494,19 @@ describe('journal', () => {
   })
 
   it('modifie une action sans changer son moment', async () => {
-    const { api, user } = await ouvrirFeuille({ evenements: [evenement({ id: 7, t_video: 33.5, resultat: 'AP' })] })
+    const { api, user } = await ouvrirFeuille({
+      evenements: [evenement({ id: 7, t_video: 33.5, action: 'S', resultat: 'SA' })],
+    })
     regler(100)
     await user.click(within(lignesJournal()[0]).getByRole('button', { name: 'Modifier' }))
     const formulaire = await screen.findByRole('form', { name: "Modification d'une action" })
-    expect(within(formulaire).getByRole('button', { name: 'Attaque' })).toHaveAttribute('aria-pressed', 'true')
-    expect(groupe('Résultat').getByRole('button', { name: 'Point direct' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(formulaire).getByRole('button', { name: 'Service' })).toHaveAttribute('aria-pressed', 'true')
+    expect(groupe('Résultat').getByRole('button', { name: 'Ace' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(groupe('Résultat').getByRole('button', { name: 'Faute directe' }))
     await user.click(screen.getByRole('button', { name: 'Enregistrer la modification' }))
 
     const [patch] = api.appels('PATCH', '/api/evenements/7/')
-    expect(patch.corps).toMatchObject({ resultat: 'AF', t_video: 33.5 })
+    expect(patch.corps).toMatchObject({ resultat: 'SF', t_video: 33.5 })
     expect(await screen.findByRole('form', { name: "Saisie d'une action" })).toBeInTheDocument()
   })
 
@@ -570,9 +648,9 @@ describe('match sur une vidéo YouTube', () => {
     act(() => yt.dernier().pret())
     await screen.findByRole('form', { name: "Saisie d'une action" })
     yt.dernier().temps = 42.37
-    await user.keyboard('a{Enter}')
+    await user.keyboard('b{Enter}')
     await waitFor(() => expect(api.appels('POST', '/api/evenements/')).toHaveLength(1))
-    expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({ action: 'A', match: 6, t_video: 42.37 })
+    expect(api.appels('POST', '/api/evenements/')[0].corps).toMatchObject({ action: 'B', match: 6, t_video: 42.37 })
   })
 
   it('un clic sur le journal ramène la vidéo YouTube au bon moment', async () => {
@@ -603,5 +681,76 @@ describe('match sur une vidéo YouTube', () => {
     render(<EcranSaisie />)
     await user.selectOptions(await screen.findByLabelText('Match'), '5')
     expect(screen.getByText(/Choisissez le fichier « match.mp4 »/)).toBeInTheDocument()
+  })
+})
+
+describe('gestion des joueurs', () => {
+  it('s’ouvre d’office quand aucun joueur n’est saisi', async () => {
+    const b = base()
+    b.joueurs = []
+    creerApiFactice(b)
+    const user = userEvent.setup()
+    render(<EcranSaisie />)
+    await user.selectOptions(await screen.findByLabelText('Match'), '5')
+    expect(await screen.findByRole('form', { name: 'Nouveau joueur' })).toBeInTheDocument()
+  })
+
+  it('reste fermée s’il y a des joueurs, et s’ouvre à la demande', async () => {
+    const { user } = await ouvrirFeuille()
+    expect(screen.queryByRole('form', { name: 'Nouveau joueur' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Gérer les joueurs' }))
+    expect(screen.getByRole('form', { name: 'Nouveau joueur' })).toBeInTheDocument()
+  })
+
+  it('ajoute un joueur, qui devient sélectionnable dans la feuille', async () => {
+    const { api, user } = await ouvrirFeuille()
+    await user.click(screen.getByRole('button', { name: 'Gérer les joueurs' }))
+    const formulaire = screen.getByRole('form', { name: 'Nouveau joueur' })
+    await user.type(within(formulaire).getByLabelText('Numéro'), '9')
+    await user.type(within(formulaire).getByLabelText('Prénom'), 'Zoé')
+    await user.type(within(formulaire).getByLabelText('Nom'), 'Pointue')
+    await user.selectOptions(within(formulaire).getByLabelText('Poste'), 'POI')
+    await user.click(within(formulaire).getByRole('button', { name: 'Ajouter le joueur' }))
+
+    expect(api.appels('POST', '/api/joueurs/')[0].corps).toEqual({
+      equipe: 1,
+      numero: 9,
+      prenom: 'Zoé',
+      nom: 'Pointue',
+      poste: 'POI',
+    })
+    await user.click(groupe('Action').getByRole('button', { name: 'Service' }))
+    expect(await groupe('Serveur').findByRole('button', { name: 'Serveur #9 Zoé Pointue' })).toBeInTheDocument()
+    expect(within(formulaire).getByLabelText('Numéro')).toHaveValue(null)
+    expect(within(formulaire).getByLabelText('Poste')).toHaveValue('POI')
+  })
+
+  it('ajoute à l’équipe choisie', async () => {
+    const { api, user } = await ouvrirFeuille()
+    await user.click(screen.getByRole('button', { name: 'Gérer les joueurs' }))
+    await user.click(groupe('Équipe à compléter').getByRole('button', { name: 'Ivry' }))
+    const formulaire = screen.getByRole('form', { name: 'Nouveau joueur' })
+    await user.type(within(formulaire).getByLabelText('Numéro'), '3')
+    await user.type(within(formulaire).getByLabelText('Nom'), 'Noir')
+    await user.click(within(formulaire).getByRole('button', { name: 'Ajouter le joueur' }))
+    expect(api.appels('POST', '/api/joueurs/')[0].corps).toMatchObject({ equipe: 2, numero: 3 })
+  })
+
+  it('signale un numéro déjà pris', async () => {
+    const { user } = await ouvrirFeuille()
+    await user.click(screen.getByRole('button', { name: 'Gérer les joueurs' }))
+    const formulaire = screen.getByRole('form', { name: 'Nouveau joueur' })
+    await user.type(within(formulaire).getByLabelText('Numéro'), '10')
+    await user.type(within(formulaire).getByLabelText('Nom'), 'Double')
+    await user.click(within(formulaire).getByRole('button', { name: 'Ajouter le joueur' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce numéro est déjà pris dans cette équipe.')
+  })
+
+  it('les chiffres tapés dans le formulaire ne déclenchent pas de raccourci', async () => {
+    const { user } = await ouvrirFeuille()
+    await user.keyboard('p')
+    await user.click(screen.getByRole('button', { name: 'Gérer les joueurs' }))
+    await user.type(within(screen.getByRole('form', { name: 'Nouveau joueur' })).getByLabelText('Numéro'), '2')
+    expect(groupe('Passe vers').getAllByRole('button').every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true)
   })
 })

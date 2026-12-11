@@ -71,6 +71,7 @@ class EvenementSerializer(serializers.ModelSerializer):
             "equipe",
             "joueur",
             "action",
+            "cible",
             "zone",
             "qualite",
             "resultat",
@@ -95,7 +96,12 @@ class EvenementSerializer(serializers.ModelSerializer):
             erreurs["equipe"] = "Cette équipe ne joue pas ce match."
         if joueur and equipe and joueur.equipe_id != equipe.pk:
             erreurs["joueur"] = "Ce joueur n'appartient pas à l'équipe indiquée."
+        cible = valeur("cible")
+        if cible and equipe and cible.equipe_id != equipe.pk:
+            erreurs["cible"] = "Le joueur servi doit être de la même équipe."
         action, resultat = valeur("action"), valeur("resultat")
+        if cible and action and action != Evenement.Action.PASSE:
+            erreurs["cible"] = "Seule une passe a un joueur servi."
         if resultat and action and resultat not in Evenement.resultats_possibles(action):
             erreurs["resultat"] = "Ce résultat ne correspond pas à l'action."
         if erreurs:

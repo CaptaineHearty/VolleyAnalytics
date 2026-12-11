@@ -137,6 +137,8 @@ class TestEvenements:
             ("A", "AP"),
             ("A", "AC"),
             ("B", "BO"),
+            ("P", "P1"),
+            ("P", "P3"),
             ("P", ""),
             ("D", ""),
         ],
@@ -148,7 +150,9 @@ class TestEvenements:
         assert reponse.status_code == 201
         assert reponse.json()["resultat"] == resultat
 
-    @pytest.mark.parametrize(("action", "resultat"), [("A", "SA"), ("S", "RZ"), ("P", "AP"), ("D", "BD")])
+    @pytest.mark.parametrize(
+        ("action", "resultat"), [("A", "SA"), ("S", "RZ"), ("P", "AP"), ("A", "P3"), ("D", "BD")]
+    )
     def test_resultat_d_une_autre_action_refuse(self, api, match, action, resultat):
         reponse = api.post(
             "/api/evenements/", self.donnees(match, action=action, resultat=resultat), format="json"
@@ -166,6 +170,30 @@ class TestEvenements:
         reponse = api.post("/api/evenements/", self.donnees(match, resultat="XX"), format="json")
         assert reponse.status_code == 400
         assert "resultat" in reponse.json()
+
+    def test_passe_vers_un_coequipier(self, api, match):
+        attaquant = creer_joueur(equipe=match.equipe_dom, numero=9)
+        reponse = api.post(
+            "/api/evenements/", self.donnees(match, action="P", cible=attaquant.pk), format="json"
+        )
+        assert reponse.status_code == 201
+        assert reponse.json()["cible"] == attaquant.pk
+
+    def test_passe_vers_un_adversaire_refusee(self, api, match):
+        adversaire = creer_joueur(equipe=match.equipe_ext, numero=9)
+        reponse = api.post(
+            "/api/evenements/", self.donnees(match, action="P", cible=adversaire.pk), format="json"
+        )
+        assert reponse.status_code == 400
+        assert "cible" in reponse.json()
+
+    def test_joueur_servi_hors_passe_refuse(self, api, match):
+        attaquant = creer_joueur(equipe=match.equipe_dom, numero=9)
+        reponse = api.post(
+            "/api/evenements/", self.donnees(match, action="A", cible=attaquant.pk), format="json"
+        )
+        assert reponse.status_code == 400
+        assert "cible" in reponse.json()
 
     def test_equipe_hors_match_refusee(self, api, match):
         intrus = creer_equipe("Intrus")

@@ -22,6 +22,7 @@ EN_TETES = [
     "Joueur",
     "Action",
     "Résultat",
+    "Passe vers",
     "Zone",
     "Qualité",
     "Note",
@@ -57,7 +58,9 @@ def generer_csv(match: Match) -> str:
     ecrivain = csv.writer(tampon, delimiter=";", lineterminator="\r\n")
     ecrivain.writerow(EN_TETES)
 
-    evenements = match.evenements.select_related("equipe", "joueur", "saisi_par").order_by("t_video", "id")
+    evenements = match.evenements.select_related("equipe", "joueur", "cible", "saisi_par").order_by(
+        "t_video", "id"
+    )
     for ev in evenements:
         joueur = ev.joueur
         nom_joueur = f"{joueur.prenom} {joueur.nom}".strip() if joueur else ""
@@ -70,6 +73,7 @@ def generer_csv(match: Match) -> str:
                 texte_sur(nom_joueur),
                 ev.get_action_display(),
                 ev.get_resultat_display(),
+                texte_sur(str(ev.cible)) if ev.cible else "",
                 vide_si_none(ev.zone),
                 vide_si_none(ev.qualite),
                 texte_sur(ev.note),

@@ -64,6 +64,7 @@ class TestContenu:
             "Éloïse Ngapeth",
             "Attaque",
             "Point direct",
+            "",
             "4",
             "3",
             "ligne",
@@ -82,7 +83,7 @@ class TestContenu:
         creer_evenement(match=match, joueur=None, zone=None, qualite=None)
         ligne = lignes(api.get(url(match)))[1]
         assert ligne[3:5] == ["", ""]  # numéro, joueur
-        assert ligne[6:9] == ["", "", ""]  # résultat, zone, qualité
+        assert ligne[6:10] == ["", "", "", ""]  # résultat, passe vers, zone, qualité
 
     def test_scout_indique(self, api, utilisateur):
         match = creer_match()
@@ -153,3 +154,12 @@ class TestUtilitaires:
     def test_nom_de_fichier_de_secours(self):
         match = creer_match(equipe_dom=creer_equipe("!!!"), equipe_ext=creer_equipe("???"))
         assert nom_fichier(match) == "2026-11-23_match.csv"
+
+
+def test_passe_vers_le_joueur_servi(api):
+    match = creer_match()
+    passeur = creer_joueur(equipe=match.equipe_dom, numero=6, prenom="Léa", nom="Passe")
+    attaquant = creer_joueur(equipe=match.equipe_dom, numero=9, prenom="Zoé", nom="Pointue")
+    creer_evenement(match=match, joueur=passeur, action="P", cible=attaquant)
+    ligne = lignes(api.get(url(match)))[1]
+    assert ligne[EN_TETES.index("Passe vers")] == "#9 Zoé Pointue"

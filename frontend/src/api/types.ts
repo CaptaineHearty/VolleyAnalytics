@@ -12,6 +12,7 @@ export type Action = 'S' | 'R' | 'P' | 'A' | 'B' | 'D'
 export type Resultat =
   | 'SA' | 'SP' | 'SF'
   | 'RZ' | 'RA' | 'RB' | 'RC'
+  | 'P1' | 'P2' | 'P3'
   | 'AP' | 'AF' | 'AC'
   | 'BD' | 'BO'
 
@@ -52,6 +53,8 @@ export interface Evenement {
   equipe: number
   joueur: number | null
   action: Action
+  /** Passe : le joueur servi. */
+  cible: number | null
   zone: number | null
   qualite: number | null
   resultat: Resultat | ''
