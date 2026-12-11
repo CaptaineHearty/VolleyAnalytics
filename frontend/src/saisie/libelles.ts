@@ -1,24 +1,37 @@
 import { ApiError } from '../api/client'
-import type { Action, Equipe, Evenement, Match, Resultat } from '../api/types'
+import type { Action, Equipe, Evenement, Match, Poste, Resultat } from '../api/types'
 
-/** La lettre sert aussi de raccourci clavier. */
-export const ACTIONS: readonly { code: Action; libelle: string }[] = [
-  { code: 'S', libelle: 'Service' },
-  { code: 'R', libelle: 'Réception' },
-  { code: 'P', libelle: 'Passe' },
-  { code: 'A', libelle: 'Attaque' },
-  { code: 'B', libelle: 'Bloc' },
-  { code: 'D', libelle: 'Défense' },
+export const LIBELLE_ACTION: Record<Action, string> = {
+  S: 'Service',
+  R: 'Réception',
+  P: 'Passe',
+  A: 'Attaque',
+  B: 'Bloc',
+  D: 'Défense',
+}
+
+/**
+ * Les actions proposées à la saisie ; la lettre sert aussi de raccourci clavier.
+ * - La défense n'est plus saisie (trop subjective).
+ * - L'attaque non plus : elle se note avec la passe (joueur servi + efficacité).
+ * Les anciennes restent lisibles dans le journal grâce à LIBELLE_ACTION.
+ */
+export const ACTIONS: readonly { code: Action; libelle: string }[] = (['S', 'R', 'P', 'B'] as const).map(
+  (code) => ({ code, libelle: LIBELLE_ACTION[code] }),
+)
+
+export const POSTES: readonly { code: Exclude<Poste, ''>; libelle: string }[] = [
+  { code: 'PAS', libelle: 'Passeur' },
+  { code: 'R4', libelle: 'Réceptionneur-attaquant' },
+  { code: 'CEN', libelle: 'Central' },
+  { code: 'POI', libelle: 'Pointu' },
+  { code: 'LIB', libelle: 'Libéro' },
 ]
-
-export const LIBELLE_ACTION: Record<Action, string> = Object.fromEntries(
-  ACTIONS.map((a) => [a.code, a.libelle]),
-) as Record<Action, string>
 
 /**
  * Résultats proposés pour chaque action, dans l'ordre d'affichage : la touche
- * 1, 2, 3… choisit le premier, le deuxième… La passe garde la zone et la
- * qualité ; la défense n'a rien de plus à renseigner.
+ * 1, 2, 3… choisit le premier, le deuxième… Pour la passe, c'est l'efficacité
+ * de l'attaque du joueur servi, de 1 (faute directe) à 3 (point direct).
  */
 export const RESULTATS: Record<Action, readonly { code: Resultat; libelle: string }[]> = {
   S: [
@@ -34,7 +47,12 @@ export const RESULTATS: Record<Action, readonly { code: Resultat; libelle: strin
     { code: 'RB', libelle: 'Zone B' },
     { code: 'RC', libelle: 'Zone C' },
   ],
-  P: [],
+  P: [
+    { code: 'P1', libelle: 'Faute directe' },
+    { code: 'P2', libelle: 'Passée sans faute' },
+    { code: 'P3', libelle: 'Point direct' },
+  ],
+  // Plus saisie, gardée pour nommer les anciennes attaques.
   A: [
     { code: 'AP', libelle: 'Point direct' },
     { code: 'AF', libelle: 'Faute directe' },
@@ -53,12 +71,13 @@ export const LIBELLE_RESULTAT = Object.fromEntries(
     .map((r) => [r.code, r.libelle]),
 ) as Record<Resultat, string>
 
-/** Seule la passe se note avec la zone et la qualité. */
-export const actionAvecZone = (action: Action | null) => action === 'P'
-
-/** « Point direct », « Zone 4 · Qualité 3 »… ou « — » si rien n'est renseigné. */
-export function detailEvenement(ev: Pick<Evenement, 'resultat' | 'zone' | 'qualite'>): string {
+/** « Ace », « → #9 Zoé · Point direct »… ou « — » si rien n'est renseigné. */
+export function detailEvenement(
+  ev: Pick<Evenement, 'resultat' | 'cible' | 'zone' | 'qualite'>,
+  nomJoueur: (id: number) => string = (id) => `joueur ${id}`,
+): string {
   const morceaux = [
+    ev.cible !== null ? `→ ${nomJoueur(ev.cible)}` : null,
     ev.resultat ? LIBELLE_RESULTAT[ev.resultat] : null,
     ev.zone !== null ? `Zone ${ev.zone}` : null,
     ev.qualite !== null ? `Qualité ${ev.qualite}` : null,
@@ -66,14 +85,6 @@ export function detailEvenement(ev: Pick<Evenement, 'resultat' | 'zone' | 'quali
   return morceaux.length ? morceaux.join(' · ') : '—'
 }
 
-/** Disposition du terrain vu du fond : ligne avant (au filet) 4-3-2, ligne arrière 5-6-1. */
-export const GRILLE_ZONES = [
-  [4, 3, 2],
-  [5, 6, 1],
-] as const
-
-/** 0 = erreur … 3 = parfait (voir le modèle Django). */
-export const QUALITES = [0, 1, 2, 3] as const
 export const SETS = [1, 2, 3, 4, 5] as const
 
 /** Transforme une erreur d'API en phrases lisibles. */

@@ -52,6 +52,14 @@ export function creerApiFactice(depart: BaseFactice, intercepter?: Interception)
     if (methode === 'GET' && p === '/api/joueurs/') {
       return repondre(200, page(base.joueurs.filter((j) => !q.get('equipe') || j.equipe === Number(q.get('equipe')))))
     }
+    if (methode === 'POST' && p === '/api/joueurs/') {
+      if (base.joueurs.some((j) => j.equipe === corps?.equipe && j.numero === corps?.numero)) {
+        return repondre(400, { non_field_errors: ['Les champs equipe, numero doivent former un ensemble unique.'] })
+      }
+      const joueur = { id: prochainId++, ...corps } as Joueur
+      base.joueurs.push(joueur)
+      return repondre(201, joueur)
+    }
     if (methode === 'GET' && p === '/api/matchs/') return repondre(200, page(base.matchs))
     if (methode === 'POST' && p === '/api/matchs/') {
       const match = { id: prochainId++, competition: '', cree_par: 'scout', cree_le: '2026-11-24T10:00:00Z', ...corps } as Match
@@ -65,7 +73,9 @@ export function creerApiFactice(depart: BaseFactice, intercepter?: Interception)
       return repondre(200, page(liste))
     }
     if (methode === 'POST' && p === '/api/evenements/') {
-      const ev = { id: prochainId++, saisi_par: 'scout', cree_le: '2026-11-24T10:00:00Z', ...corps } as Evenement
+      // Comme Django : un champ facultatif non envoyé vaut null ou ''.
+      const defauts = { cible: null, zone: null, qualite: null, resultat: '', note: '' }
+      const ev = { id: prochainId++, saisi_par: 'scout', cree_le: '2026-11-24T10:00:00Z', ...defauts, ...corps } as Evenement
       base.evenements.push(ev)
       return repondre(201, ev)
     }

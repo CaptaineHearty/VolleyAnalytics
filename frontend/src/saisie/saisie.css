@@ -196,35 +196,65 @@
   background: var(--surface-1);
 }
 
-/* Grille des zones : 3 colonnes, ligne avant (au filet) en haut */
-.zones .groupe-choix {
+/* Joueur servi (passe) : numéro en gros, comme sur un maillot */
+.cibles .choix .num {
+  font-size: 18px;
+}
+
+/* Gestion des joueurs */
+.gestion-joueurs {
   display: grid;
-  grid-template-columns: repeat(3, 2.6rem);
-  gap: 0.3rem;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--ligne);
+  border-radius: 16px;
+  background: var(--surface-1);
 }
 
-.zones .filet {
-  grid-column: 1 / -1;
-  text-align: center;
-  font-size: 0.75rem;
+.effectif {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.effectif .num {
+  font-size: 18px;
+}
+
+.ajout-joueur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.ajout-joueur label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.85rem;
   color: var(--texte-attenue);
-  border-bottom: 3px double var(--terrain-ligne);
 }
 
-.zones .choix,
-.details-action .zones .choix:not([aria-pressed='true']) {
-  min-height: 40px;
-  border-color: var(--terrain-ligne);
-  background: var(--terrain);
-  font-family: var(--police-chiffres);
-  font-weight: 700;
-  font-size: 17px;
+.ajout-joueur input,
+.ajout-joueur select {
+  font: inherit;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--ligne);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--texte);
 }
 
-.zones .choix[aria-pressed='true'] {
-  background: var(--texte);
-  border-color: var(--texte);
-  color: var(--fond);
+.ajout-joueur input[type='number'] {
+  width: 5.5rem;
+}
+
+.ajout-joueur input:not([type='number']) {
+  width: 9rem;
 }
 
 .note {

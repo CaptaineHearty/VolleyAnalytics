@@ -5,6 +5,7 @@ import type { Equipe, Evenement, Joueur, Match, Page } from '../api/types'
 import { useApi } from '../api/useApi'
 import { LecteurVideo, type ControleLecteur, type SourceVideo } from '../lecteur/LecteurVideo'
 import { ChoixMatch } from './ChoixMatch'
+import { GestionJoueurs } from './GestionJoueurs'
 import { Journal } from './Journal'
 import { messagesErreur } from './libelles'
 import { PanneauSaisie } from './PanneauSaisie'
@@ -26,6 +27,8 @@ function FeuilleMatch({ match, equipes, lecteur, cibleJournal }: PropsFeuille) {
   const evenements = useApi<Page<Evenement>>(`/api/evenements/?match=${match.id}&page_size=1000`)
   const [enEdition, setEnEdition] = useState<Evenement | null>(null)
   const [erreurs, setErreurs] = useState<string[]>([])
+  // null = pas encore décidé : ouvert d'office tant qu'aucun joueur n'est saisi.
+  const [gestionOuverte, setGestionOuverte] = useState<boolean | null>(null)
 
   const equipeDom = equipes.find((e) => e.id === match.equipe_dom)
   const equipeExt = equipes.find((e) => e.id === match.equipe_ext)
@@ -37,6 +40,7 @@ function FeuilleMatch({ match, equipes, lecteur, cibleJournal }: PropsFeuille) {
 
   const liste = evenements.donnees.results
   const joueurs = [...joueursDom.donnees.results, ...joueursExt.donnees.results]
+  const gestionVisible = gestionOuverte ?? joueurs.length === 0
   // On reprend au set de la dernière action saisie.
   const derniere = liste.reduce<Evenement | null>((d, ev) => (!d || ev.t_video > d.t_video ? ev : d), null)
 
@@ -70,10 +74,21 @@ function FeuilleMatch({ match, equipes, lecteur, cibleJournal }: PropsFeuille) {
           {equipeDom.nom} – {equipeExt.nom}
         </h2>
         <span className="espace" />
+        <button type="button" aria-expanded={gestionVisible} onClick={() => setGestionOuverte(!gestionVisible)}>
+          Gérer les joueurs
+        </button>
         <a className="bouton" href={`/api/matchs/${match.id}/export/`} download>
           Exporter en CSV
         </a>
       </div>
+
+      {gestionVisible && (
+        <GestionJoueurs
+          equipes={[equipeDom, equipeExt]}
+          joueurs={joueurs}
+          onAjoute={(j) => (j.equipe === match.equipe_dom ? joueursDom : joueursExt).recharger()}
+        />
+      )}
 
       <PanneauSaisie
         key={enEdition?.id ?? 'nouveau'}
