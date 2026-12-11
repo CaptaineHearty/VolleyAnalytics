@@ -86,7 +86,11 @@ class Evenement(models.Model):
         DEFENSE = "D", "Défense"
 
     class Resultat(models.TextChoices):
-        """Issue de l'action. La première lettre du code est celle de l'action."""
+        """Issue de l'action. La première lettre du code est celle de l'action.
+
+        Pour une passe, c'est l'efficacité de l'attaque qui suit (1 à 3) : avec le
+        joueur servi (cible), elle donne les stats d'attaque de chaque joueur.
+        """
 
         ACE = "SA", "Ace"
         SERVICE_PASSE = "SP", "Service passé"
@@ -95,6 +99,9 @@ class Evenement(models.Model):
         RECEPTION_A = "RA", "Zone A"
         RECEPTION_B = "RB", "Zone B"
         RECEPTION_C = "RC", "Zone C"
+        PASSE_FAUTE = "P1", "Faute directe"
+        PASSE_SANS_FAUTE = "P2", "Passée sans faute"
+        PASSE_POINT = "P3", "Point direct"
         ATTAQUE_POINT = "AP", "Point direct"
         ATTAQUE_FAUTE = "AF", "Faute directe"
         ATTAQUE_CONTINUE = "AC", "Ni point ni faute"
@@ -107,6 +114,15 @@ class Evenement(models.Model):
     equipe = models.ForeignKey(Equipe, on_delete=models.PROTECT)
     joueur = models.ForeignKey(Joueur, on_delete=models.SET_NULL, null=True, blank=True)
     action = models.CharField(max_length=1, choices=Action.choices)
+    # Passe : le joueur servi (l'attaquant), pour suivre la distribution du passeur.
+    cible = models.ForeignKey(
+        Joueur,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="passes_recues",
+        help_text="Passe uniquement : le joueur à qui la balle est passée.",
+    )
     zone = models.PositiveSmallIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(6)]
     )
@@ -133,10 +149,12 @@ class Evenement(models.Model):
 
     @classmethod
     def resultats_possibles(cls, action: str) -> list[str]:
-        """Les résultats permis pour une action (aucun pour la passe et la défense)."""
+        """Les résultats permis pour une action (aucun pour la défense)."""
         return [r.value for r in cls.Resultat if r.value[0] == action]
 
     def clean(self):
         super().clean()
         if self.resultat and self.resultat not in self.resultats_possibles(self.action):
             raise ValidationError({"resultat": "Ce résultat ne correspond pas à l'action."})
+        if self.cible_id and self.action != self.Action.PASSE:
+            raise ValidationError({"cible": "Seule une passe a un joueur servi."})
