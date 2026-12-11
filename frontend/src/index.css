@@ -34,6 +34,10 @@
   --qualite-1: #ffb547; /* − */
   --qualite-0: #ff6b6b; /* = */
 
+  /* Formes : angles quasi droits, pour un rendu d'outil professionnel.
+     Mettre 0 pour des angles parfaitement droits. */
+  --rayon: 2px;
+
   --police-texte: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --police-chiffres: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 
@@ -75,7 +79,7 @@ body {
 main {
   max-width: 120rem;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem;
+  padding: 1.75rem 1.5rem;
 }
 
 a {
@@ -113,7 +117,7 @@ kbd {
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: var(--rayon);
   border: 1px solid var(--ligne);
   background: var(--fond);
   color: var(--texte-attenue);
@@ -124,15 +128,16 @@ kbd {
 button,
 .bouton {
   font: inherit;
+  font-size: 14px;
   font-weight: 500;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--ligne);
-  border-radius: 10px;
+  border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--texte);
   cursor: pointer;
@@ -154,8 +159,8 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 1.25rem;
-  min-height: 64px;
-  padding: 10px 20px;
+  min-height: 56px;
+  padding: 8px 20px;
   border-bottom: 1px solid var(--ligne);
   background: var(--surface-1);
 }
@@ -167,8 +172,10 @@ button:disabled {
   margin: 0;
   font-family: var(--police-chiffres);
   font-weight: 700;
-  font-size: 26px;
+  font-size: 22px;
   line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 .logo-accent {

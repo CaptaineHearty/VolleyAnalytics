@@ -2,7 +2,7 @@
 .colonne-video,
 .colonne-saisie {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
   align-content: start;
   min-width: 0;
 }
@@ -12,7 +12,8 @@
    dépasse la hauteur de la fenêtre. */
 @media (min-width: 1100px) {
   .ecran-saisie {
-    grid-template-columns: minmax(0, 1fr) minmax(420px, 520px);
+    grid-template-columns: minmax(0, 1fr) minmax(440px, 540px);
+    column-gap: 2rem;
     align-items: start;
   }
 
@@ -59,7 +60,7 @@
   min-height: 44px;
   padding: 0 0.75rem;
   border: 1px solid var(--ligne);
-  border-radius: 10px;
+  border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--texte);
 }
@@ -72,22 +73,42 @@
   margin-top: 0.75rem;
   padding: 0.75rem;
   border: 1px dashed var(--ligne);
-  border-radius: 12px;
+  border-radius: var(--rayon);
+}
+
+.feuille-match {
+  display: grid;
+  gap: 1rem;
+}
+
+.feuille-match > .ligne {
+  gap: 0.75rem;
+}
+
+.feuille-match > .ligne > h2 {
+  flex: 1 0 100%;
+}
+
+.feuille-match > .ligne > .espace {
+  display: none;
 }
 
 .feuille-match h2 {
   margin: 0;
-  font-size: 1.3rem;
+  font-family: var(--police-chiffres);
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 /* La feuille */
 .feuille {
   display: grid;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-  padding: 1rem;
+  gap: 1.25rem;
+  padding: 1.5rem;
   border: 1px solid var(--ligne);
-  border-radius: 16px;
+  border-radius: var(--rayon);
   background: var(--surface-1);
 }
 
@@ -95,21 +116,49 @@
   border: 2px solid var(--edition);
 }
 
+/* Un groupe = un libellé en petites capitales, aligné en colonne, puis les choix. */
 .groupe {
-  display: flex;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.75rem;
+  gap: 1rem;
+}
+
+.ligne > .groupe {
+  flex: 1 1 16rem;
 }
 
 .groupe-titre {
-  min-width: 4.5rem;
-  font-weight: 600;
+  font: 600 11px/1.2 var(--police-texte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-attenue);
 }
 
 .groupe-choix {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 8px;
+}
+
+/* Barre segmentée : boutons accolés, de même largeur, séparés par un filet. */
+.segmente .groupe-choix {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 1px;
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--ligne);
+  overflow: hidden;
+}
+
+.segmente .choix {
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  line-height: 1.2;
+  text-align: center;
 }
 
 .choix {
@@ -153,10 +202,22 @@
 
 /* Choix de l'action : gros boutons ; l'action choisie passe en jaune « Ballon »,
    comme les onglets de la maquette (avec la coche : jamais la couleur seule). */
+/* Les actions ont besoin de toute la largeur : libellé au-dessus de la barre. */
+.groupe.actions {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
 .actions .choix {
-  min-height: 50px;
+  min-height: 48px;
   font-weight: 600;
-  font-size: 15px;
+}
+
+/* Dans une barre segmentée, le choix se repère à son fond inversé (clair sur
+   sombre, ou jaune pour l'action) : pas de coche, qui ferait déborder les
+   libellés. Les vignettes de joueurs, elles, gardent la coche. */
+.segmente .choix[aria-pressed='true']::before {
+  content: none;
 }
 
 .actions .choix[aria-pressed='true'],
@@ -176,11 +237,11 @@
    l'action choisie. */
 .details-action {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.9rem 1rem 1rem;
+  gap: 1.25rem;
+  padding: 1rem 1.25rem 1.25rem;
   border: 1px solid var(--ligne);
-  border-left: 4px solid var(--accent);
-  border-radius: 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--rayon);
   background: var(--fond);
 }
 
@@ -190,6 +251,11 @@
 
 .details-action .aide {
   margin: 0;
+}
+
+.details-action .groupe {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
 }
 
 .details-action .choix:not([aria-pressed='true']) {
@@ -204,10 +270,10 @@
 /* Gestion des joueurs */
 .gestion-joueurs {
   display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
+  gap: 1rem;
+  padding: 1.5rem;
   border: 1px solid var(--ligne);
-  border-radius: 16px;
+  border-radius: var(--rayon);
   background: var(--surface-1);
 }
 
@@ -228,7 +294,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.6rem;
+  gap: 0.75rem;
 }
 
 .ajout-joueur label {
@@ -244,7 +310,7 @@
   min-height: 44px;
   padding: 0 0.6rem;
   border: 1px solid var(--ligne);
-  border-radius: 10px;
+  border-radius: var(--rayon);
   background: var(--surface-2);
   color: var(--texte);
 }
@@ -258,24 +324,88 @@
 }
 
 .note {
-  display: flex;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.75rem;
-  font-weight: 600;
+  gap: 1rem;
+  font: 600 11px/1.2 var(--police-texte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-attenue);
 }
 
 .note input {
-  flex: 1;
+  font-size: 14px;
   font-weight: normal;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Pied de la feuille : le bouton Valider prend toute la place restante */
+.pied {
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ligne);
+}
+
+.pied .principal {
+  flex: 1 1 12rem;
+  min-height: 52px;
 }
 
 .moment {
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
+  color: var(--texte-attenue);
 }
 
-/* Journal */
+/* Choix du match : libellé en petites capitales, liste sur toute la largeur */
+.choix-match > .ligne {
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+.choix-match > .ligne > label {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  flex: 1;
+  font: 600 11px/1.2 var(--police-texte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-attenue);
+}
+
+.choix-match select {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Journal : un tableau de données, sobre et dense */
+.journal {
+  border: 1px solid var(--ligne);
+  border-radius: var(--rayon);
+  background: var(--surface-1);
+}
+
 .journal h3 {
-  margin: 0.5rem 0;
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px solid var(--ligne);
+  font: 600 11px/1.2 var(--police-texte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-attenue);
+}
+
+.journal > .aide {
+  margin: 0;
+  padding: 0.75rem;
 }
 
 .journal table {
@@ -286,9 +416,21 @@
 
 .journal th,
 .journal td {
-  padding: 0.35rem 0.5rem;
+  padding: 0.6rem 0.9rem;
   text-align: left;
   border-bottom: 1px solid var(--ligne);
+}
+
+.journal th {
+  font: 600 11px/1.2 var(--police-texte);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-attenue);
+  background: var(--surface-2);
+}
+
+.journal tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .journal tbody tr {
