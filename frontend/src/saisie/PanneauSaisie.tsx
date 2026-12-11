@@ -259,14 +259,14 @@ export function PanneauSaisie(props: Props) {
       }}
     >
       <div className="ligne">
-        <Groupe titre="Set">
+        <Groupe titre="Set" className="segmente">
           {SETS.map((s) => (
             <Choix key={s} actif={brouillon.set === s} onClick={() => modifier({ set: s }, false)}>
               {s}
             </Choix>
           ))}
         </Groupe>
-        <Groupe titre="Équipe">
+        <Groupe titre="Équipe" className="segmente">
           {[equipeDom, equipeExt].map((eq) => (
             <Choix
               key={eq.id}
@@ -281,7 +281,7 @@ export function PanneauSaisie(props: Props) {
         </Groupe>
       </div>
 
-      <Groupe titre="Action" className="actions">
+      <Groupe titre="Action" className="actions segmente">
         {ACTIONS.map((a) => (
           <Choix key={a.code} actif={brouillon.action === a.code} onClick={() => choisirAction(a.code)} label={a.libelle}>
             <kbd>{a.code}</kbd> {a.libelle}
@@ -316,7 +316,7 @@ export function PanneauSaisie(props: Props) {
           />
         )}
         {resultats.length > 0 && (
-          <Groupe titre={brouillon.action === 'P' ? 'Efficacité' : 'Résultat'}>
+          <Groupe titre={brouillon.action === 'P' ? 'Efficacité' : 'Résultat'} className="segmente">
             {resultats.map((r, i) => (
               <Choix
                 key={r.code}
